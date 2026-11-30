@@ -25,6 +25,9 @@ import voice.core.audiobookshelf.account.Account
 import voice.core.audiobookshelf.account.AccountStore
 import voice.core.audiobookshelf.account.Preferences
 import voice.core.audiobookshelf.account.PreferencesStore
+import voice.core.audiobookshelf.address.ServerAddresses
+import voice.core.audiobookshelf.address.ServerAddressesStore
+import voice.core.audiobookshelf.address.StoredServerAddresses
 import voice.core.audiobookshelf.api.AbsUser
 import voice.core.audiobookshelf.api.ListeningSessionsResponse
 import voice.core.audiobookshelf.audiobookshelfJson
@@ -206,7 +209,16 @@ class AudiobookshelfListeningStatsTest {
     val accStore = AccountStore(accountStore)
     val sync =
       ListeningStatsSync(
-        http = AudiobookshelfHttp(accStore, OkHttpClient()),
+        http =
+          AudiobookshelfHttp(
+            accStore,
+            OkHttpClient(),
+            ServerAddresses(
+              accStore,
+              ServerAddressesStore(MemoryDataStore(StoredServerAddresses())),
+              OkHttpClient(),
+            ),
+          ),
         preferencesStore = PreferencesStore(MemoryDataStore(Preferences(deviceId = "d1"))),
         statsStore = AbsListeningStatsStore(statsStore),
         pendingStore = PendingSessionsStore(pendingStore),

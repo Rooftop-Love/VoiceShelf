@@ -14,12 +14,17 @@ import dev.zacsweers.metro.binding
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 import voice.core.audiobookshelf.account.AccountStore
+import voice.core.audiobookshelf.address.ServerAddresses
 import voice.core.data.AUDIOBOOKSHELF_SCHEME
 
 @ContributesIntoSet(AppScope::class, binding = binding<Fetcher.Factory<Uri>>())
 @Inject
-public class ServerCovers internal constructor(private val accountStore: AccountStore) :
-  Fetcher.Factory<Uri> {
+public class ServerCovers
+internal constructor(
+  private val accountStore: AccountStore,
+  // VoiceShelf:
+  private val addresses: ServerAddresses,
+) : Fetcher.Factory<Uri> {
 
   override fun create(
     data: Uri,
@@ -31,7 +36,9 @@ public class ServerCovers internal constructor(private val accountStore: Account
     // the server address isn't part of the key, so the cache stays when it changes
     val cacheOptions = options.copy(diskCacheKey = options.diskCacheKey ?: data.toString())
     return Fetcher {
-      val serverUrl = accountStore.data.first()?.serverUrl ?: throw IOException("Signed out")
+      // VoiceShelf:
+      val account = accountStore.data.first() ?: throw IOException("Signed out")
+      val serverUrl = addresses.activeUrl(account)
       val url = "${serverUrl}api/items/$itemId/cover?width=800&format=jpeg".toUri()
       val result = imageLoader.components.newFetcher(url, cacheOptions, imageLoader)?.first?.fetch()
       // a captive portal answers with a page, which must not stay in the cache as the cover

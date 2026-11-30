@@ -4,6 +4,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
@@ -20,6 +24,8 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.create
 import voice.core.audiobookshelf.account.Account
 import voice.core.audiobookshelf.account.AccountStore
+import voice.core.audiobookshelf.address.ServerAddresses
+import voice.core.audiobookshelf.address.rewrite
 import voice.core.audiobookshelf.api.AudiobookshelfApi
 import voice.core.audiobookshelf.audiobookshelfJson
 import voice.core.logging.api.Logger
@@ -34,19 +40,32 @@ import voice.core.logging.api.Logger
 internal class AudiobookshelfHttp(
   private val accountStore: AccountStore,
   okHttpClient: OkHttpClient,
+  // VoiceShelf:
+  private val addresses: ServerAddresses,
 ) {
 
-  val client: OkHttpClient =
+  // VoiceShelf: keeps 2-arg upstream test callers unchanged
+  internal constructor(
+    accountStore: AccountStore,
+    okHttpClient: OkHttpClient,
+  ) : this(accountStore, okHttpClient, ServerAddresses(accountStore, okHttpClient))
+
+  private val baseClient: OkHttpClient =
     okHttpClient
       .newBuilder()
       .connectTimeout(10, TimeUnit.SECONDS)
       .readTimeout(30, TimeUnit.SECONDS)
       .build()
 
+  // VoiceShelf: rewrite login URL to active server address
+  val client: OkHttpClient = baseClient.newBuilder().addInterceptor(AddressInterceptor()).build()
+
   val authenticatedClient: OkHttpClient =
-    client
+    baseClient
       .newBuilder()
       .addInterceptor(AccessTokenInterceptor())
+      // VoiceShelf: runs after AccessTokenInterceptor so the token matches the login URL first
+      .addInterceptor(AddressInterceptor())
       .authenticator(TokenRefresher())
       .build()
 
@@ -66,7 +85,7 @@ internal class AudiobookshelfHttp(
     token: String,
   ): AudiobookshelfApi {
     val tokenClient =
-      client
+      baseClient
         .newBuilder()
         .addInterceptor { chain -> chain.proceed(chain.request().withToken(token)) }
         .build()
@@ -98,6 +117,28 @@ internal class AudiobookshelfHttp(
     }
   }
 
+  // VoiceShelf:
+  private inner class AddressInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+      val request = chain.request()
+      val account = currentAccount()
+      val url = request.url.toString()
+      if (account == null || !url.startsWith(account.serverUrl)) {
+        return chain.proceed(request)
+      }
+      val loginUrl = account.serverUrl
+      val activeUrl = addresses.activeUrl(account)
+      return try {
+        chain.proceed(request.rewritten(loginUrl, activeUrl))
+      } catch (e: IOException) {
+        if (!e.isConnectionFailure() || chain.call().isCanceled()) throw e
+        val probed = addresses.probeBlocking()
+        if (probed == null || probed == activeUrl) throw e
+        chain.proceed(request.rewritten(loginUrl, probed))
+      }
+    }
+  }
+
   private inner class TokenRefresher : Authenticator {
 
     override fun authenticate(
@@ -107,7 +148,9 @@ internal class AudiobookshelfHttp(
       val request = response.request
       synchronized(this) {
         val account = currentAccount() ?: return null
-        if (!request.url.toString().startsWith(account.serverUrl) || account.needsLogin) return null
+        // VoiceShelf:
+        if (!addresses.isKnownUrl(request.url.toString(), account) || account.needsLogin)
+          return null
         if (response.priorResponse != null) return null
 
         val usedToken = request.header("Authorization")?.removePrefix("Bearer ")
@@ -148,4 +191,21 @@ internal class AudiobookshelfHttp(
 
 private fun Request.withToken(token: String): Request {
   return newBuilder().header("Authorization", "Bearer $token").build()
+}
+
+// VoiceShelf:
+private fun Request.rewritten(
+  loginUrl: String,
+  targetUrl: String,
+): Request {
+  val updated = rewrite(url.toString(), loginUrl, targetUrl)
+  return if (updated == url.toString()) this else newBuilder().url(updated).build()
+}
+
+// VoiceShelf:
+private fun IOException.isConnectionFailure(): Boolean {
+  return this is ConnectException ||
+    this is SocketTimeoutException ||
+    this is UnknownHostException ||
+    this is NoRouteToHostException
 }

@@ -4,4 +4,15 @@
   <string name="voiceshelf_stats_source_audiobookshelf">Audiobookshelf</string>
   <string name="voiceshelf_stats_source_local">本地</string>
   <string name="voiceshelf_stats_refresh">同步收听统计</string>
+  <string name="voiceshelf_server_addresses_title">服务器地址</string>
+  <string name="voiceshelf_server_addresses_summary">Voice 会使用当前能连上的地址，家里的地址优先。</string>
+  <string name="voiceshelf_server_address_sign_in">登录地址</string>
+  <string name="voiceshelf_server_address_in_use">正在使用</string>
+  <string name="voiceshelf_server_address_add">添加地址</string>
+  <string name="voiceshelf_server_address_remove">删除地址</string>
+  <string name="voiceshelf_server_address_field">地址</string>
+  <string name="voiceshelf_server_address_error_not_found">这个地址上没有找到 Audiobookshelf 服务器。</string>
+  <string name="voiceshelf_server_address_error_other_server">这个地址指向另一个服务器或账号。</string>
+  <string name="voiceshelf_server_address_error_already_added">这个地址已经在列表里了。</string>
+  <string name="voiceshelf_server_address_error_certificate">这个服务器的证书不受信任。</string>
 </resources>

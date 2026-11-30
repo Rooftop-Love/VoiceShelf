@@ -113,7 +113,7 @@ internal class PendingSessionsStore(store: DataStore<List<PendingLocalSession>>)
   )
 }
 
-private fun <T> voiceShelfJsonStore(
+internal fun <T> voiceShelfJsonStore(
   context: Context,
   fileName: String,
   serializer: KSerializer<T>,

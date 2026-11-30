@@ -21,6 +21,9 @@ import voice.core.audiobookshelf.MemoryDataStore
 import voice.core.audiobookshelf.ServerAccount
 import voice.core.audiobookshelf.account.Account
 import voice.core.audiobookshelf.account.AccountStore
+import voice.core.audiobookshelf.address.ServerAddresses
+import voice.core.audiobookshelf.address.ServerAddressesStore
+import voice.core.audiobookshelf.address.StoredServerAddresses
 import voice.core.audiobookshelf.http.AudiobookshelfHttp
 
 class AudiobookshelfLoginTest {
@@ -232,7 +235,16 @@ class AudiobookshelfLoginTest {
     serverAccount: ServerAccount = mockk(),
   ): AudiobookshelfLogin {
     val store = AccountStore(accountStore)
-    val http = AudiobookshelfHttp(store, OkHttpClient())
+    val http =
+      AudiobookshelfHttp(
+        store,
+        OkHttpClient(),
+        ServerAddresses(
+          store,
+          ServerAddressesStore(MemoryDataStore(StoredServerAddresses())),
+          OkHttpClient(),
+        ),
+      )
     return AudiobookshelfLogin(
       serverFinder = ServerFinder(http),
       previews = LibrariesPreviews(http, context = mockk()),

@@ -4,4 +4,15 @@
   <string name="voiceshelf_stats_source_audiobookshelf">Audiobookshelf</string>
   <string name="voiceshelf_stats_source_local">Local</string>
   <string name="voiceshelf_stats_refresh">Sync listening stats</string>
+  <string name="voiceshelf_server_addresses_title">Server addresses</string>
+  <string name="voiceshelf_server_addresses_summary">Voice uses an address that works right now. Addresses at home go first.</string>
+  <string name="voiceshelf_server_address_sign_in">Sign-in address</string>
+  <string name="voiceshelf_server_address_in_use">In use</string>
+  <string name="voiceshelf_server_address_add">Add address</string>
+  <string name="voiceshelf_server_address_remove">Remove address</string>
+  <string name="voiceshelf_server_address_field">Address</string>
+  <string name="voiceshelf_server_address_error_not_found">No Audiobookshelf server answers at this address.</string>
+  <string name="voiceshelf_server_address_error_other_server">This address leads to another server or account.</string>
+  <string name="voiceshelf_server_address_error_already_added">This address is already in the list.</string>
+  <string name="voiceshelf_server_address_error_certificate">The certificate of this server isn\'t trusted.</string>
 </resources>

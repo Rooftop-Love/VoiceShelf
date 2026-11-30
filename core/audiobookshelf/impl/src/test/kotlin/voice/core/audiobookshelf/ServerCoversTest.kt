@@ -24,12 +24,16 @@ import kotlinx.coroutines.withContext
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 import org.junit.After
 import org.junit.Before
 import org.junit.runner.RunWith
 import voice.core.audiobookshelf.account.Account
 import voice.core.audiobookshelf.account.AccountStore
+import voice.core.audiobookshelf.address.ServerAddresses
+import voice.core.audiobookshelf.address.ServerAddressesStore
+import voice.core.audiobookshelf.address.StoredServerAddresses
 
 @RunWith(AndroidJUnit4::class)
 class ServerCoversTest {
@@ -53,7 +57,16 @@ class ServerCoversTest {
         libraryIds = listOf("library"),
         serverVersion = "2.37.1",
       )
-    covers = ServerCovers(AccountStore(MemoryDataStore<Account?>(account)))
+    val store = AccountStore(MemoryDataStore<Account?>(account))
+    covers =
+      ServerCovers(
+        store,
+        ServerAddresses(
+          store,
+          ServerAddressesStore(MemoryDataStore(StoredServerAddresses())),
+          OkHttpClient(),
+        ),
+      )
     imageLoader =
       ImageLoader.Builder(context)
         .components {

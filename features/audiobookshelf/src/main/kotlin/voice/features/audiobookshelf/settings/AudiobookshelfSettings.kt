@@ -203,6 +203,8 @@ private fun AudiobookshelfSettings(
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         ServerIsland(viewState, onSignInAgain = onSignInAgain, onSyncNow = onSyncNow)
+        // VoiceShelf:
+        ServerAddressesIsland()
         if (!viewState.librariesUnavailable) {
           LibrariesIsland(viewState, onLibraryToggle)
         }
@@ -243,8 +245,9 @@ private fun AudiobookshelfSettings(
   }
 }
 
+// VoiceShelf:
 @Composable
-private fun Island(
+internal fun Island(
   title: String?,
   modifier: Modifier = Modifier,
   content: @Composable ColumnScope.() -> Unit,
