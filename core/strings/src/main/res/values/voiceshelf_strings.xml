@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="voiceshelf_stats_source_all">All</string>
+  <string name="voiceshelf_stats_source_audiobookshelf">Audiobookshelf</string>
+  <string name="voiceshelf_stats_source_local">Local</string>
+  <string name="voiceshelf_stats_refresh">Sync listening stats</string>
+</resources>

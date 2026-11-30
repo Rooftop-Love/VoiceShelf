@@ -6,10 +6,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -30,6 +32,8 @@ import voice.core.audiobookshelf.api.SessionSyncRequest
 import voice.core.audiobookshelf.api.StartSessionRequest
 import voice.core.audiobookshelf.http.AudiobookshelfHttp
 import voice.core.audiobookshelf.itemId
+import voice.core.audiobookshelf.stats.ListeningStatsSync
+import voice.core.audiobookshelf.stats.getOrCreateDeviceId
 import voice.core.common.AppInfoProvider
 import voice.core.data.BookId
 import voice.core.data.isRemote
@@ -61,11 +65,19 @@ internal class ListeningSessionReporter(
   private val progressSync: ProgressSync,
   private val appInfoProvider: AppInfoProvider,
   private val playerController: PlayerController,
+  // VoiceShelf:
+  private val listeningStatsSync: ListeningStatsSync,
+  private val clock: Clock,
+  private val zone: () -> ZoneId,
 ) {
 
   private data class Session(
     val id: String,
     val bookId: BookId,
+    // VoiceShelf:
+    val startedAtMillis: Long,
+    val utcOffsetSeconds: Int,
+    var totalListenedMs: Long = 0L,
   )
 
   private val mutex = Mutex()
@@ -113,6 +125,7 @@ internal class ListeningSessionReporter(
     bookId: BookId,
     listenedMs: Long,
   ) = mutex.withLock {
+    if (listenedMs <= 0L) return@withLock
     val account = accountStore.data.first()?.takeUnless { it.needsLogin } ?: return@withLock
     val stored = bookRepository.get(bookId) ?: return@withLock
     // the stored position lags behind while the book plays
@@ -126,13 +139,32 @@ internal class ListeningSessionReporter(
         duration = book.duration / 1000.0,
       )
     try {
-      val sessionId =
-        session?.takeIf { it.bookId == bookId }?.id
-          ?: api.startSession(itemId, startSessionRequest()).id.also {
-            session = Session(it, bookId)
+      val activeSession =
+        session?.takeIf { it.bookId == bookId }
+          ?: api.startSession(itemId, startSessionRequest()).id.let { id ->
+            val nowMs = clock.now().toEpochMilliseconds()
+            val offsetSeconds = zone().rules.getOffset(Instant.ofEpochMilli(nowMs)).totalSeconds
+            Session(
+                id = id,
+                bookId = bookId,
+                startedAtMillis = (nowMs - listenedMs).coerceAtLeast(1L),
+                utcOffsetSeconds = offsetSeconds,
+              )
+              .also { session = it }
           }
-      val response = api.syncSession(sessionId, request)
+      val response = api.syncSession(activeSession.id, request)
       if (response.isSuccessful) {
+        // VoiceShelf: reflect live listening immediately in the ABS cache
+        activeSession.totalListenedMs += listenedMs
+        listeningStatsSync.recordLiveSession(
+          account = account,
+          sessionId = activeSession.id,
+          book = book,
+          startedAtMillis = activeSession.startedAtMillis,
+          endedAtMillis = clock.now().toEpochMilliseconds(),
+          totalListenedMillis = activeSession.totalListenedMs,
+          utcOffsetSeconds = activeSession.utcOffsetSeconds,
+        )
         progressSync.markSent(book)
         return@withLock
       }
@@ -144,6 +176,8 @@ internal class ListeningSessionReporter(
     } catch (e: SerializationException) {
       Logger.w(e, "Could not start a listening session")
     }
+    // VoiceShelf: queue offline/failed listening for later /api/session/local replay
+    listeningStatsSync.recordOfflineListening(account, book, listenedMs)
     @Suppress("RETURN_VALUE_NOT_USED") progressSync.push(account, bookId)
   }
 
@@ -167,24 +201,13 @@ internal class ListeningSessionReporter(
           manufacturer = Build.MANUFACTURER,
           model = Build.MODEL,
           sdkVersion = Build.VERSION.SDK_INT,
-          deviceId = deviceId(),
+          deviceId = preferencesStore.getOrCreateDeviceId(),
         ),
       mediaPlayer = "Voice",
       forceDirectPlay = true,
       forceTranscode = false,
       supportedMimeTypes = SUPPORTED_MIME_TYPES,
     )
-  }
-
-  private suspend fun deviceId(): String {
-    val stored = preferencesStore.data.first().deviceId
-    if (stored != null) return stored
-    return preferencesStore
-      .updateData { preferences ->
-        if (preferences.deviceId != null) preferences
-        else preferences.copy(deviceId = Uuid.random().toString())
-      }
-      .deviceId!!
   }
 }
 

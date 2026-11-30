@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="voiceshelf_stats_source_all">全部</string>
+  <string name="voiceshelf_stats_source_audiobookshelf">Audiobookshelf</string>
+  <string name="voiceshelf_stats_source_local">本地</string>
+  <string name="voiceshelf_stats_refresh">同步收听统计</string>
+</resources>

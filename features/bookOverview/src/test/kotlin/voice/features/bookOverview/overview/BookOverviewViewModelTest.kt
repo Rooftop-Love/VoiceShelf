@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -47,12 +48,15 @@ import voice.core.audiobookshelf.ServerBookEdit
 import voice.core.audiobookshelf.ServerDownloads
 import voice.core.audiobookshelf.ServerEdit
 import voice.core.audiobookshelf.ServerLibrary
+import voice.core.audiobookshelf.ServerListeningStats
+import voice.core.audiobookshelf.ServerListeningStatsSnapshot
 import voice.core.audiobookshelf.download.BookDownloadState
 import voice.core.common.DispatcherProvider
 import voice.core.data.Book
 import voice.core.data.BookCategory
 import voice.core.data.BookId
 import voice.core.data.CustomMetadata
+import voice.core.data.ListeningSession
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
@@ -1961,11 +1965,33 @@ class BookOverviewViewModelTest {
     )
   }
 
-  private fun weekListening(listenedThisWeek: Flow<Duration?> = flowOf(null)) =
-    WeekListening(
+  private fun weekListening(listenedThisWeek: Flow<Duration?> = flowOf(null)): WeekListening {
+    val sessionsFlow = listenedThisWeek.map { duration ->
+      if (duration == null) {
+        emptyList()
+      } else {
+        val startedAt = Instant.parse("2026-11-20T10:00:00Z").toEpochMilliseconds()
+        listOf(
+          ListeningSession(
+            bookId = BookId("local"),
+            startedAtMillis = startedAt,
+            endedAtMillis = startedAt + duration.inWholeMilliseconds,
+            listenedMillis = duration.inWholeMilliseconds,
+            audioMillis = duration.inWholeMilliseconds,
+            utcOffsetSeconds = 0,
+            reachedEnd = false,
+          ),
+        )
+      }
+    }
+    return WeekListening(
       repo =
         mockk<ListeningStatsRepo> {
-          every { listened(any(), any()) } returns listenedThisWeek
+          every { sessions() } returns sessionsFlow
+        },
+      serverStats =
+        mockk<ServerListeningStats> {
+          every { snapshot } returns flowOf(ServerListeningStatsSnapshot(connected = false))
         },
       clock =
         object : Clock {
@@ -1974,6 +2000,7 @@ class BookOverviewViewModelTest {
       zone = { ZoneOffset.UTC },
       firstDayOfWeek = { DayOfWeek.MONDAY },
     )
+  }
 
   private fun supportCard(
     look: SupportCardLook = SupportCardLook.None,

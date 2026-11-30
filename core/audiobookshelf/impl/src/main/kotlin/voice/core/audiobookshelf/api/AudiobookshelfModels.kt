@@ -130,6 +130,8 @@ internal data class AbsMediaProgress(
   val currentTime: Double = 0.0,
   val isFinished: Boolean = false,
   val lastUpdate: Long = 0,
+  // VoiceShelf: track completion timestamp from ABS for finished books shelf
+  val finishedAt: Long? = null,
 )
 
 @Serializable

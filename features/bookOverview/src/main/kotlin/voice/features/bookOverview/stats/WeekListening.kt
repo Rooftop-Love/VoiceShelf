@@ -14,32 +14,34 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaInstant
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import voice.core.audiobookshelf.ServerListeningStats
 import voice.core.data.repo.ListeningStatsRepo
 
 @Inject
 class WeekListening(
   private val repo: ListeningStatsRepo,
+  // VoiceShelf:
+  private val serverStats: ServerListeningStats,
   private val clock: Clock,
   private val zone: () -> ZoneId,
   private val firstDayOfWeek: () -> DayOfWeek,
 ) {
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   fun listened(): Flow<Duration?> =
-    days()
-      .flatMapLatest { today ->
-        val week = PeriodKind.Week.period(today, back = 0, weekStart())
-        repo.listened(week.start, week.end)
+    combine(days(), repo.sessions(), serverStats.snapshot) { today, roomSessions, serverSnapshot ->
+        val merged = mergeListeningSessions(roomSessions, serverSnapshot, StatsSourceFilter.All)
+        if (merged.isEmpty()) {
+          null
+        } else {
+          val week = PeriodKind.Week.period(today, back = 0, weekStart())
+          merged.filter { it.day() in week }.listened().inWholeMinutes.minutes
+        }
       }
-      // the playback saves often, the library shows whole minutes
-      .map { it?.inWholeMinutes?.minutes }
       .distinctUntilChanged()
 
   // a tick, as a delay until midnight would come late after the phone slept

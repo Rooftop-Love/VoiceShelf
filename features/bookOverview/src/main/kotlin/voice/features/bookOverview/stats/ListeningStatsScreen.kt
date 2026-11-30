@@ -36,6 +36,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -121,6 +122,8 @@ fun ListeningStatsScreen() {
   val viewModel = retain {
     rootGraphAs<ListeningStatsViewModel.Provider>().listeningStatsViewModel
   }
+  // VoiceShelf: trigger throttled ABS stats refresh when opening stats
+  LaunchedEffect(viewModel) { viewModel.onAppear() }
   val viewState = viewModel.viewState() ?: return
   ListeningStatsScreen(
     viewState = viewState,
@@ -130,6 +133,8 @@ fun ListeningStatsScreen() {
     onLaterClick = viewModel::onLaterClick,
     onBookClick = viewModel::onBookClick,
     onSupportClick = viewModel::onSupportClick,
+    onSourceFilterClick = viewModel::onSourceFilterClick,
+    onRefreshClick = viewModel::onRefreshClick,
   )
 }
 
@@ -142,6 +147,8 @@ internal fun ListeningStatsScreen(
   onLaterClick: () -> Unit,
   onBookClick: (BookId) -> Unit,
   onSupportClick: () -> Unit,
+  onSourceFilterClick: (StatsSourceFilter) -> Unit = {},
+  onRefreshClick: () -> Unit = {},
 ) {
   Scaffold(
     topBar = {
@@ -153,6 +160,21 @@ internal fun ListeningStatsScreen(
               painterResource(UiR.drawable.ic_arrow_back),
               contentDescription = stringResource(StringsR.string.common_action_back),
             )
+          }
+        },
+        actions = {
+          // VoiceShelf:
+          if (viewState.canRefreshServer) {
+            if (viewState.serverSyncing) {
+              LoadingIndicator(Modifier.padding(end = 12.dp).size(24.dp))
+            } else {
+              IconButton(onClick = onRefreshClick) {
+                Icon(
+                  painterResource(UiR.drawable.ic_sync),
+                  contentDescription = stringResource(StringsR.string.voiceshelf_stats_refresh),
+                )
+              }
+            }
           }
         },
       )
@@ -168,6 +190,10 @@ internal fun ListeningStatsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         KindChips(viewState.period.kind, onKindClick)
+        // VoiceShelf:
+        if (viewState.showSourceFilter) {
+          SourceFilterChips(viewState.sourceFilter, onSourceFilterClick)
+        }
         Hero(viewState, onEarlierClick, onLaterClick)
         if (!viewState.empty) {
           viewState.name?.let { NameTile(it) }
@@ -220,6 +246,37 @@ private fun KindChips(
         selected = kind == selected,
         onClick = { onKindClick(kind) },
         label = { Text(kind.label()) },
+      )
+    }
+  }
+}
+
+// VoiceShelf:
+@Composable
+private fun SourceFilterChips(
+  selected: StatsSourceFilter,
+  onSourceFilterClick: (StatsSourceFilter) -> Unit,
+) {
+  Row(
+    Modifier.horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    StatsSourceFilter.entries.forEach { filter ->
+      FilterChip(
+        selected = filter == selected,
+        onClick = { onSourceFilterClick(filter) },
+        label = {
+          Text(
+            stringResource(
+              when (filter) {
+                StatsSourceFilter.All -> StringsR.string.voiceshelf_stats_source_all
+                StatsSourceFilter.Audiobookshelf ->
+                  StringsR.string.voiceshelf_stats_source_audiobookshelf
+                StatsSourceFilter.Local -> StringsR.string.voiceshelf_stats_source_local
+              },
+            ),
+          )
+        },
       )
     }
   }

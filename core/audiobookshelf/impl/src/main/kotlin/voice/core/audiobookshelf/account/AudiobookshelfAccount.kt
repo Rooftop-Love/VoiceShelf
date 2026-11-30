@@ -17,6 +17,7 @@ import voice.core.audiobookshelf.download.AudiobookshelfDownloads
 import voice.core.audiobookshelf.http.AudiobookshelfHttp
 import voice.core.audiobookshelf.login.LibrariesPreviews
 import voice.core.audiobookshelf.login.serverName
+import voice.core.audiobookshelf.stats.ListeningStatsSync
 import voice.core.audiobookshelf.sync.AudiobookshelfSync
 import voice.core.audiobookshelf.sync.ProgressSync
 import voice.core.data.isRemote
@@ -34,6 +35,8 @@ internal constructor(
   private val previews: LibrariesPreviews,
   private val sync: AudiobookshelfSync,
   private val progressSync: ProgressSync,
+  // VoiceShelf:
+  private val listeningStatsSync: ListeningStatsSync,
   private val downloads: AudiobookshelfDownloads,
   private val contentRepo: BookContentRepo,
   private val currentBookStore: CurrentBookStore,
@@ -73,6 +76,8 @@ internal constructor(
     val remoteBooks = contentRepo.all().filter { it.id.isRemote }
     remoteBooks.forEach { contentRepo.put(it.copy(isActive = false)) }
     progressSync.forget(remoteBooks.map { it.id }.toSet())
+    // VoiceShelf:
+    listeningStatsSync.clear()
     sync.onSignedOut()
     // last, as a server that can't be reached takes a while to answer
     try {

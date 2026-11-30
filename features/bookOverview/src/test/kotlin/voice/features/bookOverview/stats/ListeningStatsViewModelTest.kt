@@ -32,6 +32,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import voice.core.analytics.api.Analytics
+import voice.core.audiobookshelf.ServerFinishedBook
+import voice.core.audiobookshelf.ServerListeningStats
+import voice.core.audiobookshelf.ServerListeningStatsSnapshot
 import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.BookId
@@ -57,6 +60,13 @@ class ListeningStatsViewModelTest {
   private val today = LocalDate.of(2026, 11, 20)
 
   private val sessions = MutableStateFlow<List<ListeningSession>>(emptyList())
+  private val serverSnapshot = MutableStateFlow(ServerListeningStatsSnapshot(connected = false))
+  private val serverSyncing = MutableStateFlow(false)
+  private val serverStats =
+    mockk<ServerListeningStats>(relaxUnitFun = true) {
+      every { snapshot } returns serverSnapshot
+      every { syncing } returns serverSyncing
+    }
   private val books = MutableStateFlow<List<Book>>(emptyList())
   private val contents = MutableStateFlow<List<BookContent>>(emptyList())
   private val supporterStatus = MemoryDataStore(SupporterStatus())
@@ -70,6 +80,7 @@ class ListeningStatsViewModelTest {
       }
     ListeningStatsViewModel(
       statsRepo = statsRepo,
+      serverStats = serverStats,
       bookRepo =
         mockk<BookRepository> {
           every { flow() } returns books
@@ -82,6 +93,7 @@ class ListeningStatsViewModelTest {
       weekListening =
         WeekListening(
           repo = statsRepo,
+          serverStats = serverStats,
           clock =
             object : Clock {
               override fun now() = now
@@ -1373,6 +1385,90 @@ class ListeningStatsViewModelTest {
       }
       verify(exactly = 1) { analytics.event(any(), any()) }
     }
+
+  @Test
+  fun `audiobookshelf only stats show server sessions, finished books, and deleted book titles without source filter`() =
+    runTest {
+      val serverBook = inLibrary(book(name = "Server Book", id = BookId("abs://item/1")))
+      val removedId = BookId("abs://item/deleted")
+      serverSnapshot.value =
+        ServerListeningStatsSnapshot(
+          connected = true,
+          sessions =
+            listOf(
+              session(monday.atHour(10), 2.hours, bookId = serverBook.id),
+              session(today.atHour(10), 1.hours, bookId = removedId),
+            ),
+          finishedBooks =
+            listOf(
+              ServerFinishedBook(serverBook.id, monday.atHour(12).toEpochMilliseconds()),
+              ServerFinishedBook(removedId, today.atHour(12).toEpochMilliseconds()),
+            ),
+          bookTitles = mapOf(removedId to "Archived Server Book"),
+        )
+
+      val state = state()
+
+      assertEquals(expected = 3.hours, actual = state.listened)
+      assertFalse(state.showSourceFilter)
+      assertTrue(state.canRefreshServer)
+      assertEquals(
+        expected = listOf(removedId, serverBook.id),
+        actual = state.finished.map { it.book.id },
+      )
+      assertEquals(expected = "Archived Server Book", actual = state.finished.first().book.name)
+      assertFalse(state.finished.first().book.inLibrary)
+    }
+
+  @Test
+  fun `local and audiobookshelf merge ignores remote room duplicates and switches source filter with back reset`() =
+    runTest {
+      val localBook = inLibrary(book(name = "Local Book", id = BookId("local-1")))
+      val remoteBook = inLibrary(book(name = "Remote Book", id = BookId("abs://item/1")))
+      sessions.value =
+        listOf(
+          session(monday.minusWeeks(1).atHour(10), 1.hours, bookId = localBook.id),
+          session(monday.atHour(10), 1.hours, bookId = localBook.id),
+          // Duplicate remote session in Room must be ignored when merging.
+          session(monday.atHour(10), 10.hours, bookId = remoteBook.id),
+        )
+      serverSnapshot.value =
+        ServerListeningStatsSnapshot(
+          connected = true,
+          sessions = listOf(session(today.atHour(10), 2.hours, bookId = remoteBook.id)),
+        )
+
+      states {
+        val allState = awaitItem()
+        assertTrue(allState.showSourceFilter)
+        assertEquals(expected = StatsSourceFilter.All, actual = allState.sourceFilter)
+        assertEquals(expected = 3.hours, actual = allState.listened)
+        assertTrue(allState.canGoBack)
+
+        viewModel.onEarlierClick()
+        assertFalse(awaitItem().current)
+
+        viewModel.onSourceFilterClick(StatsSourceFilter.Audiobookshelf)
+        val absState = awaitItem()
+        assertEquals(expected = StatsSourceFilter.Audiobookshelf, actual = absState.sourceFilter)
+        assertTrue(absState.current)
+        assertEquals(expected = 2.hours, actual = absState.listened)
+
+        viewModel.onSourceFilterClick(StatsSourceFilter.Local)
+        val localState = awaitItem()
+        assertEquals(expected = StatsSourceFilter.Local, actual = localState.sourceFilter)
+        assertEquals(expected = 1.hours, actual = localState.listened)
+      }
+    }
+
+  @Test
+  fun `onAppear and onRefreshClick delegate to serverStats refresh`() {
+    viewModel.onAppear()
+    viewModel.onRefreshClick()
+
+    verify(exactly = 1) { serverStats.refresh(force = false) }
+    verify(exactly = 1) { serverStats.refresh(force = true) }
+  }
 
   private fun nightOwlAndJuggler() {
     sessions.value =

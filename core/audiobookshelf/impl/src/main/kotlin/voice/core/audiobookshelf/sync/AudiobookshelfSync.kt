@@ -32,8 +32,10 @@ import retrofit2.HttpException
 import voice.core.audiobookshelf.ServerReachability
 import voice.core.audiobookshelf.account.Account
 import voice.core.audiobookshelf.account.AccountStore
+import voice.core.audiobookshelf.api.AbsMediaProgress
 import voice.core.audiobookshelf.download.AudiobookshelfDownloads
 import voice.core.audiobookshelf.http.AudiobookshelfHttp
+import voice.core.audiobookshelf.stats.ListeningStatsSync
 import voice.core.data.BookId
 import voice.core.data.isRemote
 import voice.core.data.repo.BookContentRepo
@@ -58,6 +60,8 @@ internal constructor(
   private val bookmarkSync: BookmarkSync,
   private val downloads: AudiobookshelfDownloads,
   private val listeningSessionReporter: ListeningSessionReporter,
+  // VoiceShelf:
+  private val listeningStatsSync: ListeningStatsSync,
   private val bookRepository: BookRepository,
   private val contentRepo: BookContentRepo,
   private val playStateManager: PlayStateManager,
@@ -158,6 +162,8 @@ internal constructor(
       val books = bookRepository.all()
       progressSync.syncAll(account, user.mediaProgress)
       bookmarkSync.sync(account, user.bookmarks, books)
+      // VoiceShelf:
+      syncListeningStats(account, user.mediaProgress)
       lastSyncAt = SystemClock.elapsedRealtime()
     } catch (e: IOException) {
       Logger.d("Could not reach the server: ${e::class.simpleName}")
@@ -218,6 +224,20 @@ internal constructor(
       Logger.w(e, "Could not sync the library: HTTP ${e.code()}")
     } catch (e: SerializationException) {
       Logger.w(e, "The server answered the library sync in an unexpected way")
+    }
+  }
+
+  // VoiceShelf:
+  private suspend fun syncListeningStats(
+    account: Account,
+    mediaProgress: List<AbsMediaProgress>,
+  ) {
+    try {
+      listeningStatsSync.sync(account, mediaProgress)
+    } catch (e: HttpException) {
+      Logger.w(e, "Could not sync listening stats: HTTP ${e.code()}")
+    } catch (e: SerializationException) {
+      Logger.w(e, "The server answered listening stats in an unexpected way")
     }
   }
 

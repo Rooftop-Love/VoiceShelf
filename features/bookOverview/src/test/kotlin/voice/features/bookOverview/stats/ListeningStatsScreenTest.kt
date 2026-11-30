@@ -9,9 +9,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -343,20 +345,60 @@ class ListeningStatsScreenTest {
     compose.onNodeWithText("Support development").assertDoesNotExist()
   }
 
+  @Test
+  fun `source filter chips show only when enabled and report clicks`() {
+    var selected: StatsSourceFilter? = null
+    setContent(
+      week.copy(showSourceFilter = true, sourceFilter = StatsSourceFilter.Audiobookshelf),
+      onSourceFilterClick = { selected = it },
+    )
+
+    compose.onNodeWithText("Audiobookshelf").assertIsSelected()
+    compose.onNodeWithText("Local").performClick()
+
+    assertEquals(expected = StatsSourceFilter.Local, actual = selected)
+  }
+
+  @Test
+  fun `refresh icon shows when connected and triggers refresh`() {
+    var refreshes = 0
+    setContent(
+      week.copy(canRefreshServer = true, serverSyncing = false),
+      onRefreshClick = { refreshes++ },
+    )
+
+    compose.onNodeWithContentDescription("Sync listening stats").performClick()
+
+    assertEquals(expected = 1, actual = refreshes)
+  }
+
   private fun setContent(
     viewState: ListeningStatsViewState,
     onEarlierClick: () -> Unit = {},
     onLaterClick: () -> Unit = {},
     onBookClick: (BookId) -> Unit = {},
+    onSourceFilterClick: (StatsSourceFilter) -> Unit = {},
+    onRefreshClick: () -> Unit = {},
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
   ) {
-    setContent(onEarlierClick, onLaterClick, onBookClick, layoutDirection) { viewState }
+    setContent(
+      onEarlierClick = onEarlierClick,
+      onLaterClick = onLaterClick,
+      onBookClick = onBookClick,
+      onSourceFilterClick = onSourceFilterClick,
+      onRefreshClick = onRefreshClick,
+      layoutDirection = layoutDirection,
+    ) {
+      viewState
+    }
   }
 
   private fun setContent(
     onEarlierClick: () -> Unit = {},
     onLaterClick: () -> Unit = {},
     onBookClick: (BookId) -> Unit = {},
+    onSourceFilterClick: (StatsSourceFilter) -> Unit = {},
+    onRefreshClick: () -> Unit = {},
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     viewState: () -> ListeningStatsViewState,
   ) {
@@ -371,6 +413,8 @@ class ListeningStatsScreenTest {
             onLaterClick = onLaterClick,
             onBookClick = onBookClick,
             onSupportClick = {},
+            onSourceFilterClick = onSourceFilterClick,
+            onRefreshClick = onRefreshClick,
           )
         }
       }

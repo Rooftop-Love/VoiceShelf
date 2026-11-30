@@ -16,6 +16,7 @@ import java.time.ZoneId
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import voice.core.analytics.api.Analytics
+import voice.core.audiobookshelf.ServerListeningStats
 import voice.core.data.BookId
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
@@ -28,6 +29,8 @@ import voice.navigation.Navigator
 @Inject
 class ListeningStatsViewModel(
   private val statsRepo: ListeningStatsRepo,
+  // VoiceShelf:
+  private val serverStats: ServerListeningStats,
   private val bookRepo: BookRepository,
   private val contentRepo: BookContentRepo,
   private val supporterStatusStore: SupporterStatusStore,
@@ -39,6 +42,8 @@ class ListeningStatsViewModel(
 
   private var kind by mutableStateOf(PeriodKind.Week)
   private var back by mutableIntStateOf(0)
+  // VoiceShelf:
+  private var sourceFilter by mutableStateOf(StatsSourceFilter.All)
 
   init {
     reportPeriod()
@@ -46,20 +51,39 @@ class ListeningStatsViewModel(
 
   @Composable
   internal fun viewState(): ListeningStatsViewState? {
-    val sessions = remember { statsRepo.sessions() }.collectAsState(initial = null).value
+    val rawSessions = remember { statsRepo.sessions() }.collectAsState(initial = null).value
+    val serverSnapshot = remember { serverStats.snapshot }.collectAsState(initial = null).value
+    val serverSyncing = remember { serverStats.syncing }.collectAsState(initial = false).value
     val contents = remember { contentRepo.flow() }.collectAsState(initial = null).value
     val books = remember { bookRepo.flow() }.collectAsState(initial = null).value
     val supporter = remember { supporterStatusStore.data }.collectAsState(initial = null).value
     val today = remember { weekListening.days() }.collectAsState(initial = null).value
     if (
-      sessions == null || contents == null || books == null || supporter == null || today == null
+      rawSessions == null ||
+        serverSnapshot == null ||
+        contents == null ||
+        books == null ||
+        supporter == null ||
+        today == null
     ) {
       return null
     }
 
+    val showSourceFilter =
+      remember(serverSnapshot, rawSessions, contents) {
+        serverSnapshot.connected && hasLocalListeningData(rawSessions, contents)
+      }
+    val effectiveSourceFilter = if (showSourceFilter) sourceFilter else StatsSourceFilter.All
+    val sessions =
+      remember(rawSessions, serverSnapshot, effectiveSourceFilter) {
+        mergeListeningSessions(rawSessions, serverSnapshot, effectiveSourceFilter)
+      }
     val zone = zone()
     val firstDay = remember(sessions) { sessions.minOfOrNull { it.day() } }
-    val finishes = remember(sessions, contents, zone) { finishes(sessions, contents, zone) }
+    val finishes =
+      remember(rawSessions, contents, serverSnapshot, zone, effectiveSourceFilter) {
+        mergeFinishes(rawSessions, contents, serverSnapshot, zone, effectiveSourceFilter)
+      }
     val weekStart = weekListening.weekStart()
     val period = kind.period(today, back, weekStart)
     val stats = remember(period, sessions, finishes) { period.stats(sessions, finishes) }
@@ -69,6 +93,9 @@ class ListeningStatsViewModel(
       booksById[id]?.toStatsBook()
         ?: contentsById[id]?.let {
           StatsBookViewState(it.id, it.metadata.name, cover = null, inLibrary = false)
+        }
+        ?: serverSnapshot.bookTitles[id]?.let {
+          StatsBookViewState(id, it, cover = null, inLibrary = false)
         }
     val listening = firstDay != null && stats.listened >= 1.minutes
     val current = back == 0
@@ -135,7 +162,28 @@ class ListeningStatsViewModel(
           book(finish.bookId)?.let { FinishedBookViewState(it, finish.day) }
         },
       supporterBadge = supporter.badge,
+      sourceFilter = effectiveSourceFilter,
+      showSourceFilter = showSourceFilter,
+      canRefreshServer = serverSnapshot.connected,
+      serverSyncing = serverSyncing,
     )
+  }
+
+  // VoiceShelf:
+  internal fun onAppear() {
+    serverStats.refresh()
+  }
+
+  // VoiceShelf:
+  internal fun onRefreshClick() {
+    serverStats.refresh(force = true)
+  }
+
+  // VoiceShelf:
+  internal fun onSourceFilterClick(filter: StatsSourceFilter) {
+    if (filter == sourceFilter) return
+    sourceFilter = filter
+    back = 0
   }
 
   internal fun onKindClick(kind: PeriodKind) {
@@ -191,6 +239,11 @@ internal data class ListeningStatsViewState(
   val smallFacts: List<SmallFact>,
   val finished: List<FinishedBookViewState>,
   val supporterBadge: SupporterBadge?,
+  // VoiceShelf:
+  val sourceFilter: StatsSourceFilter = StatsSourceFilter.All,
+  val showSourceFilter: Boolean = false,
+  val canRefreshServer: Boolean = false,
+  val serverSyncing: Boolean = false,
 ) {
   val empty: Boolean
     get() = listened.inWholeMinutes == 0L && finished.isEmpty()

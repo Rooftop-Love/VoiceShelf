@@ -92,4 +92,19 @@ internal interface AudiobookshelfApi {
     @Path("id") sessionId: String,
     @Body request: JsonObject = JsonObject(emptyMap()),
   ): Response<Unit>
+
+  // VoiceShelf: listening sessions pull & local/offline session sync
+  @GET("api/me/listening-sessions")
+  suspend fun listeningSessions(
+    @Query("itemsPerPage") itemsPerPage: Int,
+    @Query("page") page: Int,
+  ): ListeningSessionsResponse
+
+  @POST("api/session/local")
+  suspend fun syncLocalSession(@Body request: LocalSessionRequest): Response<Unit>
+
+  @POST("api/session/local-all")
+  suspend fun syncLocalSessionsAll(
+    @Body request: LocalSessionsBatchRequest,
+  ): Response<LocalSessionsBatchResponse>
 }
