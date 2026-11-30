@@ -1,3 +1,5 @@
+> **VoiceShelf Fork**: Read [VOICESHELF.md](VOICESHELF.md) first. Its fork rules (replying in Chinese, database/string isolation, and upstream merge workflow) override conflicting upstream rules below.
+
 # AGENTS.md
 
 Voice is a modular Android audiobook player.

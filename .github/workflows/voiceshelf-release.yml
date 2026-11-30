@@ -1,0 +1,87 @@
+name: VoiceShelf Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Semantic version (e.g. 0.1.0)'
+        required: true
+        type: string
+  push:
+    tags:
+      - 'v*.*.*'
+
+concurrency:
+  group: voiceshelf-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version metadata
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW="${{ inputs.version }}"
+          else
+            RAW="${GITHUB_REF_NAME}"
+          fi
+          VERSION_NAME="${RAW#v}"
+          TAG="v${VERSION_NAME}"
+          BASE_EPOCH=$(date -u -d "2026-11-13T20:00:00Z" +%s)
+          NOW_EPOCH=$(date -u +%s)
+          VERSION_CODE=$(( 5411003 + (NOW_EPOCH - BASE_EPOCH) / 60 ))
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/build_setup
+
+      - name: Setup VoiceShelf Signing
+        env:
+          VOICESHELF_SIGNING_KEYSTORE: ${{ secrets.VOICESHELF_SIGNING_KEYSTORE }}
+          VOICESHELF_SIGNING_STORE_PASSWORD: ${{ secrets.VOICESHELF_SIGNING_STORE_PASSWORD }}
+          VOICESHELF_SIGNING_KEY_ALIAS: ${{ secrets.VOICESHELF_SIGNING_KEY_ALIAS }}
+          VOICESHELF_SIGNING_KEY_PASSWORD: ${{ secrets.VOICESHELF_SIGNING_KEY_PASSWORD }}
+        run: |
+          mkdir -p signing
+          echo "$VOICESHELF_SIGNING_KEYSTORE" | base64 -d > signing/signing.keystore
+          {
+            printf 'STORE_PASSWORD=%s\n' "$VOICESHELF_SIGNING_STORE_PASSWORD"
+            printf 'KEY_ALIAS=%s\n' "$VOICESHELF_SIGNING_KEY_ALIAS"
+            printf 'KEY_PASSWORD=%s\n' "$VOICESHELF_SIGNING_KEY_PASSWORD"
+          } > signing/signing.properties
+
+      - name: Build Signed FOSS Release APK
+        run: |
+          ./gradlew :app:assembleFossRelease \
+            -Pvoice.versionName="${{ steps.version.outputs.version_name }}" \
+            -Pvoice.versionCode="${{ steps.version.outputs.version_code }}"
+          mkdir -p artifacts
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk \
+            "artifacts/VoiceShelf-${{ steps.version.outputs.version_name }}-foss-release.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          APK="artifacts/VoiceShelf-${{ steps.version.outputs.version_name }}-foss-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "VoiceShelf $TAG" \
+              --generate-notes \
+              --target "$GITHUB_SHA"
+          fi

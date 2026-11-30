@@ -1,3 +1,18 @@
+# VoiceShelf
+
+[![VoiceShelf CI](https://github.com/Rooftop-Love/VoiceShelf/actions/workflows/voiceshelf-ci.yml/badge.svg?branch=voiceshelf)](https://github.com/Rooftop-Love/VoiceShelf/actions/workflows/voiceshelf-ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.md)
+
+**VoiceShelf** is a personal [GNU GPLv3](LICENSE.md) fork of [PaulWoitaschek/Voice](https://github.com/PaulWoitaschek/Voice), keeping Voice's native Material 3 Expressive design while adding enhanced Audiobookshelf and power-user capabilities.
+
+- **Side-by-side coexistence:** Uses an independent package name (`io.github.rooftoplove.voiceshelf`), app label (`VoiceShelf`), and launcher color (`#B5123B`) so it installs cleanly alongside official Voice.
+- **Planned & custom features:** *(To be added incrementally — e.g. Audiobookshelf fallback LAN URL, granular download management, and local listening stats export/import.)*
+- **Install & updates:** Download signed `fossRelease` APKs from [GitHub Releases](https://github.com/Rooftop-Love/VoiceShelf/releases) (compatible with [Obtainium](https://obtainium.imranr.dev/)).
+
+All credit for the core audiobook player, architecture, and design system goes to [PaulWoitaschek](https://github.com/PaulWoitaschek) and Voice contributors.
+
+---
+
 # Voice
 
 [![CI](https://github.com/PaulWoitaschek/Voice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PaulWoitaschek/Voice/actions/workflows/ci.yml)

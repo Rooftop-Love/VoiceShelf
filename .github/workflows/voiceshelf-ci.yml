@@ -1,0 +1,26 @@
+name: VoiceShelf CI
+
+on:
+  push:
+    branches: [ voiceshelf ]
+  pull_request:
+    branches: [ voiceshelf ]
+
+concurrency:
+  group: voiceshelf-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build_setup
+      - name: Unit Tests, Formatting & Debug Build
+        run: ./gradlew voiceUnitTest spotlessCheck :app:assembleFossDebug
+      - uses: mikepenz/action-junit-report@v6
+        if: always()
+        with:
+          report_paths: '**/test-results/**/TEST-*.xml'
+          check_name: "Unit Tests"
