@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import voice.core.common.serialization.UriSerializer
 import voice.core.data.BookId
+import voice.core.data.ChapterId
 import voice.core.data.folders.FolderType
 
 sealed interface Destination {
@@ -177,5 +178,15 @@ sealed interface Destination {
   data object AudiobookshelfSettings : Compose {
     override val trackingName: String
       get() = "AudiobookshelfSettings"
+  }
+
+  // VoiceShelf:
+  @Serializable
+  data class ChapterDownloads(
+    val bookId: BookId,
+    val preselectChapterId: ChapterId? = null,
+  ) : Compose {
+    override val trackingName: String
+      get() = "ChapterDownloads"
   }
 }

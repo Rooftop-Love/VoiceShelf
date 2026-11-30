@@ -26,17 +26,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import voice.core.analytics.api.Analytics
+import voice.core.audiobookshelf.ServerDownloads
 import voice.core.audiobookshelf.ServerLibrary
+import voice.core.audiobookshelf.ServerReachability
+import voice.core.audiobookshelf.download.ChapterDownloadState
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
 import voice.core.data.Book
 import voice.core.data.BookCategory
 import voice.core.data.BookId
 import voice.core.data.Bookmark
+import voice.core.data.ChapterId
 import voice.core.data.ListeningEvent
 import voice.core.data.category
 import voice.core.data.displayName
 import voice.core.data.durationMs
+import voice.core.data.isRemote
 import voice.core.data.markForPosition
 import voice.core.data.nextInSeries
 import voice.core.data.repo.BookRepository
@@ -84,6 +89,8 @@ class BookPlayViewModel(
   private val historyRecorder: ListeningHistoryRecorder,
   private val clock: Clock,
   private val serverLibrary: ServerLibrary,
+  // VoiceShelf:
+  private val serverDownloads: ServerDownloads,
   private val lastPlaybackSpeedStore: LastPlaybackSpeedStore,
   private val analytics: Analytics,
   @Assisted private val bookId: BookId,
@@ -157,6 +164,18 @@ class BookPlayViewModel(
     }
       .collectAsState(initial = emptySet())
       .value
+    // VoiceShelf:
+    val reachability by serverLibrary.reachability.collectAsState()
+    val chapterDownloadStates =
+      if (bookId.isRemote) {
+        remember(bookId) { serverDownloads.chapterStates(bookId) }
+          .collectAsState(initial = null)
+          .value
+      } else {
+        null
+      }
+    val downloadedChapterIds =
+      chapterDownloadStates?.filterValues { it == ChapterDownloadState.Downloaded }?.keys.orEmpty()
     // a book counts as completed in its last seconds, and a pause there would rewind it
     val nextBook =
       if (book.category == BookCategory.FINISHED && !isPlaying) {
@@ -192,7 +211,15 @@ class BookPlayViewModel(
       chapterSegments = book.chapterSegments(),
       skipAmount = skipAmount,
       jumpBack = lastJump?.let { jumpBackViewState(book, it, chapterNumber) },
-      unavailable = book.id in unavailableBooks,
+      unavailable =
+        book.id in unavailableBooks ||
+          // VoiceShelf: offline partial book is unavailable only when the current chapter isn't
+          // downloaded
+          (book.id.isRemote &&
+            reachability == ServerReachability.Unreachable &&
+            chapterDownloadStates != null &&
+            book.currentChapter.id !in downloadedChapterIds),
+      downloadedChapterIds = downloadedChapterIds,
       upNext =
         nextBook?.let { next ->
           BookPlayViewState.UpNextViewState(
@@ -388,11 +415,21 @@ class BookPlayViewModel(
                   number = number,
                   name = chapterMark.displayName(number, chapterCount),
                   time = formatTime(previousChapters.sumOf { it.duration } + chapterMark.startMs),
+                  // VoiceShelf:
+                  chapterId = chapter.id,
                 )
               }
             },
+          // VoiceShelf:
+          canChooseChapterDownloads = book.id.isRemote && book.chapters.size > 1,
         )
     }
+  }
+
+  // VoiceShelf:
+  internal fun onChapterLongClick(chapterId: ChapterId) {
+    dialogState.value = null
+    navigator.goTo(Destination.ChapterDownloads(bookId = bookId, preselectChapterId = chapterId))
   }
 
   fun onChapterClick(number: Int) {

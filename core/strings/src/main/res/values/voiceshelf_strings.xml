@@ -15,4 +15,36 @@
   <string name="voiceshelf_server_address_error_other_server">This address leads to another server or account.</string>
   <string name="voiceshelf_server_address_error_already_added">This address is already in the list.</string>
   <string name="voiceshelf_server_address_error_certificate">The certificate of this server isn\'t trusted.</string>
+  <string name="voiceshelf_book_choose_chapters">Choose chapters</string>
+  <string name="voiceshelf_book_source_server_partial">%1$s · %2$d/%3$d downloaded</string>
+  <string name="voiceshelf_download_partial_summary">%1$d of %2$d chapters · %3$s</string>
+  <string name="voiceshelf_download_partial_count">%1$d of %2$d chapters</string>
+  <string name="voiceshelf_chapter_downloads_title">Choose chapters</string>
+  <string name="voiceshelf_chapter_downloads_selected">%1$d of %2$d selected</string>
+  <string name="voiceshelf_chapter_downloads_selected_size">%1$d of %2$d selected · %3$s</string>
+  <string name="voiceshelf_chapter_downloads_from_current">From current</string>
+  <string name="voiceshelf_chapter_downloads_select_all">Select all</string>
+  <string name="voiceshelf_chapter_downloads_clear_all">Clear</string>
+  <string name="voiceshelf_chapter_downloads_increase">Select one more chapter</string>
+  <string name="voiceshelf_chapter_downloads_decrease">Select one fewer chapter</string>
+  <string name="voiceshelf_chapter_downloads_current">Current</string>
+  <string name="voiceshelf_chapter_downloads_status_downloaded">Downloaded</string>
+  <string name="voiceshelf_chapter_downloads_status_downloading">Downloading</string>
+  <string name="voiceshelf_chapter_downloads_status_failed">Failed</string>
+  <string name="voiceshelf_chapter_downloads_status_will_download">Will download</string>
+  <string name="voiceshelf_chapter_downloads_status_will_remove">Will remove</string>
+  <string name="voiceshelf_chapter_downloads_action_done">Done</string>
+  <plurals name="voiceshelf_chapter_downloads_action_download">
+    <item quantity="one">Download %1$d chapter</item>
+    <item quantity="other">Download %1$d chapters</item>
+  </plurals>
+  <plurals name="voiceshelf_chapter_downloads_action_download_size">
+    <item quantity="one">Download %1$d chapter (%2$s)</item>
+    <item quantity="other">Download %1$d chapters (%2$s)</item>
+  </plurals>
+  <plurals name="voiceshelf_chapter_downloads_action_remove">
+    <item quantity="one">Remove %1$d chapter</item>
+    <item quantity="other">Remove %1$d chapters</item>
+  </plurals>
+  <string name="voiceshelf_chapter_downloads_action_both">Download %1$d, remove %2$d</string>
 </resources>

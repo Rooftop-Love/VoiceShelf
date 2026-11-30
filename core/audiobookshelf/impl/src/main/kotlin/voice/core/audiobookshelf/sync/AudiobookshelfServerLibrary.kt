@@ -15,7 +15,6 @@ import voice.core.audiobookshelf.ServerLibrary
 import voice.core.audiobookshelf.ServerReachability
 import voice.core.audiobookshelf.account.AccountStore
 import voice.core.audiobookshelf.download.AudiobookshelfDownloads
-import voice.core.audiobookshelf.download.BookDownloadState
 import voice.core.data.BookId
 import voice.core.data.isRemote
 import voice.core.data.repo.BookRepository
@@ -38,14 +37,12 @@ internal constructor(
   override val unavailableBooks: Flow<Set<BookId>> =
     combine(
         audiobookshelfSync.reachability,
-        downloads.states,
+        // VoiceShelf: any book with at least one completed file is playable offline
+        downloads.booksWithCompletedFiles,
         bookRepository.flow(),
-      ) { reachability, downloadStates, books ->
+      ) { reachability, completedBooks, books ->
         if (reachability != ServerReachability.Unreachable) return@combine emptySet()
-        books
-          .filter { it.id.isRemote && downloadStates[it.id] !is BookDownloadState.Downloaded }
-          .map { it.id }
-          .toSet()
+        books.filter { it.id.isRemote && it.id !in completedBooks }.map { it.id }.toSet()
       }
       .distinctUntilChanged()
 

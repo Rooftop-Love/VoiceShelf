@@ -16,8 +16,23 @@ public sealed interface BookDownloadState {
 
   public data class Downloaded(val bytes: Long) : BookDownloadState
 
+  // VoiceShelf:
+  public data class Partial(
+    val downloadedChapters: Int,
+    val totalChapters: Int,
+    val bytes: Long,
+  ) : BookDownloadState
+
   /** The download gave up after an error and waits to be tried again. */
   public data object Failed : BookDownloadState
+}
+
+// VoiceShelf:
+public enum class ChapterDownloadState {
+  NotDownloaded,
+  Downloading,
+  Downloaded,
+  Failed,
 }
 
 public enum class WaitingFor {

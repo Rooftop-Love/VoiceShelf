@@ -541,6 +541,14 @@ private fun DownloadRow(
                   }
               }
             is BookDownloadState.Downloaded -> Formatter.formatShortFileSize(context, state.bytes)
+            // VoiceShelf:
+            is BookDownloadState.Partial ->
+              stringResource(
+                StringsR.string.voiceshelf_download_partial_summary,
+                state.downloadedChapters,
+                state.totalChapters,
+                Formatter.formatShortFileSize(context, state.bytes),
+              )
             BookDownloadState.Failed -> stringResource(StringsR.string.book_download_failed)
             BookDownloadState.NotDownloaded -> ""
           },

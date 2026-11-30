@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import voice.core.audiobookshelf.ServerDownloads
 import voice.core.audiobookshelf.account.PreferencesStore
 import voice.core.data.BookId
+import voice.core.data.ChapterId
 import voice.core.data.isRemote
 import voice.core.data.repo.BookRepository
 import voice.core.logging.api.Logger
@@ -54,6 +55,8 @@ internal constructor(
   private val bookRepository: BookRepository,
   private val preferencesStore: PreferencesStore,
   private val notifications: DownloadNotifications,
+  // VoiceShelf:
+  private val partialDownloadsStore: PartialDownloadsStore,
 ) : ServerDownloads {
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -121,7 +124,9 @@ internal constructor(
         files,
         notMetRequirements,
         bookRepository.flow(),
-      ) { initialized, files, notMetRequirements, books ->
+        // VoiceShelf:
+        partialDownloadsStore.data,
+      ) { initialized, files, notMetRequirements, books, partialBooks ->
         if (!initialized) return@combine null
         val waitingFor =
           when {
@@ -133,7 +138,13 @@ internal constructor(
           .filter { it.id.isRemote }
           .mapNotNull { book ->
             val state =
-              bookDownloadState(book.chapters, files, waitingFor) ?: return@mapNotNull null
+              bookDownloadState(
+                chapters = book.chapters,
+                files = files,
+                waitingFor = waitingFor,
+                // VoiceShelf:
+                isPartial = book.id.value in partialBooks,
+              ) ?: return@mapNotNull null
             book.id to BookDownload(book, state)
           }
           .toMap()
@@ -141,6 +152,18 @@ internal constructor(
       .stateIn(scope, SharingStarted.Eagerly, null)
 
   private val known: Flow<Map<BookId, BookDownload>> = tracked.filterNotNull()
+
+  // VoiceShelf:
+  internal val booksWithCompletedFiles: Flow<Set<BookId>> =
+    combine(initialized, files) { initialized, files ->
+        if (!initialized) return@combine null
+        files.values
+          .filter { it.state == Download.STATE_COMPLETED }
+          .mapNotNull { it.bookId }
+          .toSet()
+      }
+      .filterNotNull()
+      .distinctUntilChanged()
 
   // the notification channel comes with the first download, as long as there is none it stays out
   // of the settings
@@ -200,8 +223,101 @@ internal constructor(
     preferencesStore.updateData { it.copy(askedForNotifications = true) }
   }
 
+  // VoiceShelf:
+  override fun chapterStates(bookId: BookId): Flow<Map<ChapterId, ChapterDownloadState>> =
+    combine(initialized, files, bookRepository.flow(bookId)) { initialized, files, book ->
+        if (!initialized) return@combine null
+        if (book == null) return@combine emptyMap()
+        book.chapters.associate { chapter ->
+          chapter.id to files[chapter.id.value].toChapterDownloadState()
+        }
+      }
+      .filterNotNull()
+      .distinctUntilChanged()
+
   override suspend fun download(bookId: BookId) {
+    // VoiceShelf: downloading the full book exits partial mode
+    @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { it - bookId.value }
     if (addMissingFiles(bookId)) startService()
+  }
+
+  // VoiceShelf:
+  override suspend fun setDownloadedChapters(
+    bookId: BookId,
+    chapterIds: Set<ChapterId>,
+  ) {
+    if (!bookId.isRemote) return
+    if (chapterIds.isEmpty()) {
+      remove(bookId)
+      return
+    }
+    val book = bookRepository.get(bookId) ?: return
+    val validIds = book.chapters.map { it.id }.toSet()
+    val desired = chapterIds.intersect(validIds)
+    if (desired.isEmpty()) {
+      remove(bookId)
+      return
+    }
+    val isFullBook = desired.size == validIds.size
+    @Suppress("RETURN_VALUE_NOT_USED")
+    partialDownloadsStore.updateData { if (isFullBook) it - bookId.value else it + bookId.value }
+    val added =
+      withContext(Dispatchers.Main) {
+        val present = files.value
+        present
+          .filterValues { it.bookId == bookId }
+          .keys
+          .filter { ChapterId(it) !in desired }
+          .forEach { downloadManager.removeDownload(it) }
+        val missing =
+          book.chapters.filter { chapter ->
+            val state = present[chapter.id.value]?.state
+            chapter.id in desired && state != Download.STATE_COMPLETED && state?.isActive() != true
+          }
+        missing.forEach { chapter ->
+          val request =
+            DownloadRequest.Builder(chapter.id.value, chapter.id.value.toUri())
+              .setData(bookId.value.encodeToByteArray())
+              .build()
+          downloadManager.addDownload(request)
+        }
+        notifications.cancelResult(bookId)
+        missing.isNotEmpty()
+      }
+    if (added) startService()
+  }
+
+  // VoiceShelf:
+  override suspend fun retry(bookId: BookId) {
+    if (!bookId.isRemote) return
+    val isPartial = bookId.value in partialDownloadsStore.data.first()
+    if (!isPartial) {
+      download(bookId)
+      return
+    }
+    val book = bookRepository.get(bookId) ?: return
+    val retried =
+      withContext(Dispatchers.Main) {
+        val present = files.value
+        val toRetry =
+          book.chapters.filter { chapter ->
+            val file = present[chapter.id.value]
+            file != null &&
+              file.state != Download.STATE_COMPLETED &&
+              file.state != Download.STATE_REMOVING &&
+              !file.state.isActive()
+          }
+        toRetry.forEach { chapter ->
+          val request =
+            DownloadRequest.Builder(chapter.id.value, chapter.id.value.toUri())
+              .setData(bookId.value.encodeToByteArray())
+              .build()
+          downloadManager.addDownload(request)
+        }
+        notifications.cancelResult(bookId)
+        toRetry.isNotEmpty()
+      }
+    if (retried) startService()
   }
 
   override suspend fun remove(bookId: BookId) {
@@ -209,6 +325,9 @@ internal constructor(
   }
 
   private suspend fun remove(bookIds: Set<BookId>) {
+    // VoiceShelf:
+    val removedIds = bookIds.mapTo(mutableSetOf()) { it.value }
+    @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { it - removedIds }
     withContext(Dispatchers.Main) {
       files.value
         .filterValues { it.bookId in bookIds }
@@ -219,6 +338,8 @@ internal constructor(
   }
 
   override suspend fun removeAll() {
+    // VoiceShelf:
+    @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { emptySet() }
     withContext(Dispatchers.Main) {
       downloadManager.removeAllDownloads()
     }
@@ -236,13 +357,30 @@ internal constructor(
     // by its book, as the server can replace all files of a book at once
     val downloadedBooks =
       present.values.filter { it.state != Download.STATE_REMOVING }.mapNotNull { it.bookId }.toSet()
+    // VoiceShelf:
+    val partialBooks = partialDownloadsStore.data.first()
+    val survivingBookIds =
+      books
+        .filter { book ->
+          book.chapters.any { chapter ->
+            val file = present[chapter.id.value]
+            file != null && file.state != Download.STATE_REMOVING && chapter.id.value in current
+          }
+        }
+        .mapTo(mutableSetOf()) { it.id.value }
+    val stalePartials = partialBooks - survivingBookIds
+    if (stalePartials.isNotEmpty()) {
+      @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { it - stalePartials }
+    }
     withContext(Dispatchers.Main) {
       (present.keys - current).forEach { downloadManager.removeDownload(it) }
     }
     val added =
       books
         .filter { book ->
-          book.id in downloadedBooks && book.chapters.any { present[it.id.value] == null }
+          book.id in downloadedBooks &&
+            book.id.value !in partialBooks &&
+            book.chapters.any { present[it.id.value] == null }
         }
         .map { addMissingFiles(it.id) }
     if (added.any { it } && appVisible) startService()
@@ -257,7 +395,8 @@ internal constructor(
         val bookIds = intent.bookIds()
         when (intent.action) {
           DownloadActionReceiver.ACTION_STOP -> remove(bookIds)
-          DownloadActionReceiver.ACTION_RETRY -> bookIds.forEach { download(it) }
+          // VoiceShelf:
+          DownloadActionReceiver.ACTION_RETRY -> bookIds.forEach { retry(it) }
         }
       } finally {
         onDone()
@@ -331,7 +470,9 @@ internal constructor(
         current.forEach { (bookId, download) ->
           val wasDownloading = before[bookId]?.state is BookDownloadState.Downloading
           when (download.state) {
-            is BookDownloadState.Downloaded ->
+            is BookDownloadState.Downloaded,
+            // VoiceShelf:
+            is BookDownloadState.Partial ->
               if (wasDownloading && !appVisible) notifications.downloaded(download.book)
             BookDownloadState.Failed ->
               if (wasDownloading && !appVisible) notifications.failed(download.book)

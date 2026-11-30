@@ -557,6 +557,42 @@ class BookOverviewViewModelTest {
   }
 
   @Test
+  fun `a partially downloaded book stays visible when filtering to downloaded`() = runTest {
+    val partial = book(time = 0, id = BookId("abs://item/partial"))
+    val streamed = book(time = 0, id = BookId("abs://item/streamed"))
+    val viewModel =
+      viewModel(
+        books = listOf(partial, streamed),
+        downloadStates =
+          flowOf(
+            mapOf(
+              partial.id to
+                BookDownloadState.Partial(
+                  downloadedChapters = 1,
+                  totalChapters = 2,
+                  bytes = 500,
+                ),
+            ),
+          ),
+        showNotDownloadedBooksStore = MemoryDataStore(false),
+      )
+
+    backgroundScope
+      .launchMolecule(RecompositionMode.Immediate) {
+        viewModel.state()
+      }
+      .test {
+        assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+        val state = awaitItem()
+        assertEquals(
+          expected = listOf(partial.id.value),
+          actual = state.keys(BookCategory.NOT_STARTED),
+        )
+        assertEquals(expected = 1, actual = state.notDownloadedBookCount)
+      }
+  }
+
+  @Test
   fun `a library with server books waits for their downloads`() = runTest {
     val downloadStates = MutableStateFlow<Map<BookId, BookDownloadState>?>(null)
     val downloaded = book(time = 0, id = BookId("abs://item/downloaded"))

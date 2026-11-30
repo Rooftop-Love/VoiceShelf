@@ -32,6 +32,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import voice.core.analytics.api.Analytics
 import voice.core.audiobookshelf.ServerLibrary
+import voice.core.audiobookshelf.ServerReachability
+import voice.core.audiobookshelf.download.ChapterDownloadState
 import voice.core.common.DispatcherProvider
 import voice.core.data.Book
 import voice.core.data.BookContent
@@ -123,6 +125,7 @@ class BookPlayViewModelTest {
   private val serverLibrary =
     mockk<ServerLibrary>(relaxUnitFun = true) {
       every { unavailableBooks } returns flowOf(emptySet())
+      every { reachability } returns MutableStateFlow(ServerReachability.Unknown)
     }
   private val bookmarkRepository =
     mockk<BookmarkRepo> {
@@ -162,6 +165,7 @@ class BookPlayViewModelTest {
       historyRecorder = historyRecorder,
       clock = clock,
       serverLibrary = serverLibrary,
+      serverDownloads = mockk { every { chapterStates(any()) } returns flowOf(emptyMap()) },
       lastPlaybackSpeedStore = LastPlaybackSpeedStore(MemoryDataStore(1F)),
       analytics = analytics,
     )
@@ -362,31 +366,37 @@ class BookPlayViewModelTest {
             number = 1,
             name = "Chapter Start",
             time = "0:00",
+            chapterId = book.chapters[0].id,
           ),
           BookPlayDialogViewState.SelectChapterDialog.ItemViewState(
             number = 2,
             name = "Middle Section",
             time = "2:00",
+            chapterId = book.chapters[0].id,
           ),
           BookPlayDialogViewState.SelectChapterDialog.ItemViewState(
             number = 3,
             name = null,
             time = "4:00",
+            chapterId = book.chapters[0].id,
           ),
           BookPlayDialogViewState.SelectChapterDialog.ItemViewState(
             number = 4,
             name = "Chapter Start",
             time = "5:00",
+            chapterId = book.chapters[1].id,
           ),
           BookPlayDialogViewState.SelectChapterDialog.ItemViewState(
             number = 5,
             name = "Middle Section",
             time = "7:00",
+            chapterId = book.chapters[1].id,
           ),
           BookPlayDialogViewState.SelectChapterDialog.ItemViewState(
             number = 6,
             name = null,
             time = "9:00",
+            chapterId = book.chapters[1].id,
           ),
         ),
       actual = dialogState.items,
@@ -1031,6 +1041,93 @@ class BookPlayViewModelTest {
         }
     }
 
+  @Test
+  fun `long clicking a chapter closes dialog and navigates to ChapterDownloads`() = scope.runTest {
+    val navigator = mockk<Navigator>(relaxUnitFun = true)
+    val vm = viewModel(navigator = navigator)
+    vm.onCurrentChapterClick()
+    runCurrent()
+
+    vm.onChapterLongClick(book.chapters[0].id)
+
+    assertNull(vm.dialogState.value)
+    verify(exactly = 1) {
+      navigator.goTo(
+        Destination.ChapterDownloads(
+          bookId = book.id,
+          preselectChapterId = book.chapters[0].id,
+        ),
+      )
+    }
+  }
+
+  @Test
+  fun `offline partial remote book is available only when current chapter is downloaded`() =
+    scope.runTest {
+      val remoteChapters =
+        listOf(
+          Chapter(
+            id = ChapterId("abs://item/1/track/1/a"),
+            duration = 5.minutes.inWholeMilliseconds,
+            fileLastModified = Instant.fromEpochMilliseconds(0),
+            markData = emptyList(),
+            name = "Chapter 1",
+            fileSize = 100,
+          ),
+          Chapter(
+            id = ChapterId("abs://item/1/track/2/b"),
+            duration = 5.minutes.inWholeMilliseconds,
+            fileLastModified = Instant.fromEpochMilliseconds(0),
+            markData = emptyList(),
+            name = "Chapter 2",
+            fileSize = 100,
+          ),
+        )
+      val remoteBook =
+        Book(
+          content =
+            book.content.copy(
+              id = BookId("abs://item/1"),
+              chapters = remoteChapters.map { it.id },
+              currentChapter = remoteChapters[0].id,
+              positionInChapter = 0L,
+            ),
+          chapters = remoteChapters,
+          custom = CustomMetadata(BookId("abs://item/1")),
+        )
+      val bookFlow = MutableStateFlow(remoteBook)
+      val chapterStates =
+        MutableStateFlow(
+          mapOf(
+            remoteChapters[0].id to ChapterDownloadState.Downloaded,
+            remoteChapters[1].id to ChapterDownloadState.NotDownloaded,
+          ),
+        )
+      val vm =
+        viewModel(
+          book = remoteBook,
+          bookFlow = bookFlow,
+          reachability = MutableStateFlow(ServerReachability.Unreachable),
+          chapterDownloadStates = chapterStates,
+        )
+
+      backgroundScope
+        .launchMolecule(RecompositionMode.Immediate) {
+          vm.viewState()
+        }
+        .test {
+          runCurrent()
+          val atFirst = expectMostRecentItem()!!
+          assertEquals(expected = false, actual = atFirst.unavailable)
+
+          bookFlow.value = remoteBook.update { it.copy(currentChapter = remoteChapters[1].id) }
+          runCurrent()
+
+          val atSecond = expectMostRecentItem()!!
+          assertEquals(expected = true, actual = atSecond.unavailable)
+        }
+    }
+
   private fun viewModel(
     book: Book = this.book,
     player: PlayerController? = null,
@@ -1044,6 +1141,10 @@ class BookPlayViewModelTest {
     library: List<Book> = listOf(book),
     navigator: Navigator = mockk(),
     unavailableBooks: Set<BookId> = emptySet(),
+    reachability: MutableStateFlow<ServerReachability> =
+      MutableStateFlow(ServerReachability.Unknown),
+    chapterDownloadStates: MutableStateFlow<Map<ChapterId, ChapterDownloadState>> =
+      MutableStateFlow(emptyMap()),
   ): BookPlayViewModel {
     return BookPlayViewModel(
       bookRepository =
@@ -1084,7 +1185,9 @@ class BookPlayViewModelTest {
       serverLibrary =
         mockk {
           every { this@mockk.unavailableBooks } returns flowOf(unavailableBooks)
+          every { this@mockk.reachability } returns reachability
         },
+      serverDownloads = mockk { every { chapterStates(any()) } returns chapterDownloadStates },
       lastPlaybackSpeedStore = LastPlaybackSpeedStore(MemoryDataStore(lastPlaybackSpeed)),
       analytics = analytics,
     )

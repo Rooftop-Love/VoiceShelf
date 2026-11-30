@@ -124,7 +124,8 @@ class AudiobookshelfSettingsViewModel(
 
   internal fun onRetryDownload(bookId: BookId) {
     scope.launch {
-      downloads.download(bookId)
+      // VoiceShelf:
+      downloads.retry(bookId)
     }
   }
 

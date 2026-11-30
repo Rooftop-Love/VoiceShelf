@@ -201,10 +201,12 @@ class BookOverviewViewModel(
       return BookOverviewViewState.Loading
     }
     // the current book stays, so the library keeps its controls while it plays
-    fun Book.notDownloaded() =
-      id.isRemote &&
-        id != currentBook.id &&
-        downloadStates?.get(id) !is BookDownloadState.Downloaded
+    fun Book.notDownloaded(): Boolean {
+      if (!id.isRemote || id == currentBook.id) return false
+      val state = downloadStates?.get(id)
+      // VoiceShelf:
+      return state !is BookDownloadState.Downloaded && state !is BookDownloadState.Partial
+    }
     fun Book.passesHiddenFilter() = showHiddenBooks || !custom.hidden
     fun Book.passesNotDownloadedFilter() = showNotDownloadedBooks || !notDownloaded()
     // each count is what its switch changes, with the other switch as it is

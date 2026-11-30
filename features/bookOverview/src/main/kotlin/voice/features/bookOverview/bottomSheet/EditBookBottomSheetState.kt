@@ -30,9 +30,16 @@ internal sealed interface BookSource {
     val download: Download,
   ) : BookSource
 
-  enum class Download {
-    None,
-    Done,
+  sealed interface Download {
+    data object None : Download
+
+    data object Done : Download
+
+    // VoiceShelf:
+    data class Partial(
+      val downloaded: Int,
+      val total: Int,
+    ) : Download
   }
 }
 
@@ -47,6 +54,8 @@ enum class BottomSheetItem(
   Show(StringsR.string.book_show, UiR.drawable.ic_visibility),
   Select(StringsR.string.book_select, UiR.drawable.ic_check_circle),
   Download(StringsR.string.book_download_action, UiR.drawable.ic_download),
+  // VoiceShelf:
+  ChooseChapters(StringsR.string.voiceshelf_book_choose_chapters, UiR.drawable.ic_view_list),
   StopDownload(StringsR.string.book_download_stop, UiR.drawable.ic_close),
   RetryDownload(StringsR.string.book_download_retry, UiR.drawable.ic_replay),
   RemoveDownload(StringsR.string.book_download_remove, UiR.drawable.ic_delete),

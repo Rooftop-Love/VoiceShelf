@@ -15,4 +15,33 @@
   <string name="voiceshelf_server_address_error_other_server">这个地址指向另一个服务器或账号。</string>
   <string name="voiceshelf_server_address_error_already_added">这个地址已经在列表里了。</string>
   <string name="voiceshelf_server_address_error_certificate">这个服务器的证书不受信任。</string>
+  <string name="voiceshelf_book_choose_chapters">选择章节</string>
+  <string name="voiceshelf_book_source_server_partial">%1$s · 已下载 %2$d/%3$d 章</string>
+  <string name="voiceshelf_download_partial_summary">已下载 %1$d/%2$d 章 · %3$s</string>
+  <string name="voiceshelf_download_partial_count">已下载 %1$d/%2$d 章</string>
+  <string name="voiceshelf_chapter_downloads_title">选择章节</string>
+  <string name="voiceshelf_chapter_downloads_selected">已选 %1$d / %2$d 章</string>
+  <string name="voiceshelf_chapter_downloads_selected_size">已选 %1$d / %2$d 章 · %3$s</string>
+  <string name="voiceshelf_chapter_downloads_from_current">从当前章起</string>
+  <string name="voiceshelf_chapter_downloads_select_all">全选</string>
+  <string name="voiceshelf_chapter_downloads_clear_all">清空</string>
+  <string name="voiceshelf_chapter_downloads_increase">多选一章</string>
+  <string name="voiceshelf_chapter_downloads_decrease">少选一章</string>
+  <string name="voiceshelf_chapter_downloads_current">当前</string>
+  <string name="voiceshelf_chapter_downloads_status_downloaded">已下载</string>
+  <string name="voiceshelf_chapter_downloads_status_downloading">下载中</string>
+  <string name="voiceshelf_chapter_downloads_status_failed">下载失败</string>
+  <string name="voiceshelf_chapter_downloads_status_will_download">将下载</string>
+  <string name="voiceshelf_chapter_downloads_status_will_remove">将移除</string>
+  <string name="voiceshelf_chapter_downloads_action_done">完成</string>
+  <plurals name="voiceshelf_chapter_downloads_action_download">
+    <item quantity="other">下载 %1$d 章</item>
+  </plurals>
+  <plurals name="voiceshelf_chapter_downloads_action_download_size">
+    <item quantity="other">下载 %1$d 章（%2$s）</item>
+  </plurals>
+  <plurals name="voiceshelf_chapter_downloads_action_remove">
+    <item quantity="other">移除 %1$d 章</item>
+  </plurals>
+  <string name="voiceshelf_chapter_downloads_action_both">下载 %1$d 章、移除 %2$d 章</string>
 </resources>

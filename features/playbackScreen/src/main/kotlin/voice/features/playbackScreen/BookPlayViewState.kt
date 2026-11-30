@@ -3,6 +3,7 @@ package voice.features.playbackScreen
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
 import voice.core.data.BookId
+import voice.core.data.ChapterId
 import voice.core.playback.misc.Decibel
 
 @Immutable
@@ -28,6 +29,8 @@ data class BookPlayViewState(
   val jumpBack: JumpBackViewState?,
   /** A server book that isn't downloaded while the server can't be reached. */
   val unavailable: Boolean = false,
+  // VoiceShelf:
+  val downloadedChapterIds: Set<ChapterId> = emptySet(),
   val upNext: UpNextViewState? = null,
 ) {
 
@@ -89,12 +92,18 @@ internal sealed interface BookPlayDialogViewState {
     val maxGain: Decibel,
   ) : BookPlayDialogViewState
 
-  data class SelectChapterDialog(val items: List<ItemViewState>) : BookPlayDialogViewState {
+  data class SelectChapterDialog(
+    val items: List<ItemViewState>,
+    // VoiceShelf:
+    val canChooseChapterDownloads: Boolean = false,
+  ) : BookPlayDialogViewState {
 
     data class ItemViewState(
       val number: Int,
       val name: String?,
       val time: String,
+      // VoiceShelf:
+      val chapterId: ChapterId? = null,
     )
   }
 

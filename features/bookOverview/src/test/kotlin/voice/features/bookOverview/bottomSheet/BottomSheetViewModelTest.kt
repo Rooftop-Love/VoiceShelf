@@ -174,7 +174,10 @@ class BottomSheetViewModelTest {
   fun `a server book offers the download that fits its state while the sheet is open`() =
     runTest(dispatcher) {
       viewModel(bookId = serverBook.id).test {
-        assertEquals(listOf(BottomSheetItem.Edit, BottomSheetItem.Download), awaitLoaded().items)
+        assertEquals(
+          listOf(BottomSheetItem.Edit, BottomSheetItem.Download, BottomSheetItem.ChooseChapters),
+          awaitLoaded().items,
+        )
 
         val downloading =
           BookDownloadState.Downloading(
@@ -185,19 +188,88 @@ class BottomSheetViewModelTest {
           )
         downloadStates.value = mapOf(serverBook.id to downloading)
         val state = awaitItem()!!
-        assertEquals(listOf(BottomSheetItem.Edit, BottomSheetItem.StopDownload), state.items)
+        assertEquals(
+          listOf(
+            BottomSheetItem.Edit,
+            BottomSheetItem.ChooseChapters,
+            BottomSheetItem.StopDownload,
+          ),
+          state.items,
+        )
         assertEquals(downloading, state.download)
 
         downloadStates.value = mapOf(serverBook.id to BookDownloadState.Failed)
         assertEquals(
           listOf(
             BottomSheetItem.Edit,
+            BottomSheetItem.ChooseChapters,
             BottomSheetItem.RetryDownload,
             BottomSheetItem.RemoveDownload,
           ),
           awaitItem()!!.items,
         )
       }
+    }
+
+  @Test
+  fun `single file remote book does not show ChooseChapters`() =
+    runTest(dispatcher) {
+      val singleChapterBook =
+        book(chapters = listOf(chapter()), time = 0, id = BookId("abs://item/single"))
+      every { repo.flow(singleChapterBook.id) } returns MutableStateFlow(singleChapterBook)
+
+      viewModel(bookId = singleChapterBook.id).test {
+        assertEquals(listOf(BottomSheetItem.Edit, BottomSheetItem.Download), awaitLoaded().items)
+      }
+    }
+
+  @Test
+  fun `partial download state shows partial source and download actions`() =
+    runTest(dispatcher) {
+      downloadStates.value =
+        mapOf(
+          serverBook.id to
+            BookDownloadState.Partial(downloadedChapters = 1, totalChapters = 2, bytes = 500),
+        )
+
+      viewModel(bookId = serverBook.id).test {
+        val state = awaitLoaded()
+        assertEquals(
+          BookSource.Server(
+            name = "audiobooks.example.com",
+            download = BookSource.Download.Partial(downloaded = 1, total = 2),
+          ),
+          state.source,
+        )
+        assertEquals(
+          listOf(
+            BottomSheetItem.Edit,
+            BottomSheetItem.Download,
+            BottomSheetItem.ChooseChapters,
+            BottomSheetItem.RemoveDownload,
+          ),
+          state.items,
+        )
+      }
+    }
+
+  @Test
+  fun `clicking ChooseChapters navigates to ChapterDownloads`() =
+    runTest(dispatcher) {
+      bottomSheetViewModel(bookId = serverBook.id).onItemClick(BottomSheetItem.ChooseChapters)
+
+      verify(exactly = 1) { navigator.goTo(Destination.ChapterDownloads(serverBook.id)) }
+    }
+
+  @Test
+  fun `retrying a download calls retry instead of full download`() =
+    runTest(dispatcher) {
+      val viewModel = bottomSheetViewModel(bookId = serverBook.id)
+
+      viewModel.onItemClick(BottomSheetItem.RetryDownload)
+
+      coVerify(exactly = 1) { serverDownloads.retry(serverBook.id) }
+      coVerify(exactly = 0) { serverDownloads.download(serverBook.id) }
     }
 
   @Test
