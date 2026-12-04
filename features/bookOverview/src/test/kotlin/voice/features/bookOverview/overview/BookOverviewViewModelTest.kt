@@ -630,7 +630,7 @@ class BookOverviewViewModelTest {
       )
 
     backgroundScope
-      .launchMolecule(RecompositionMode.Immediate) {
+      .launchStartedMolecule {
         viewModel.state()
       }
       .test {

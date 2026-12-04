@@ -1125,7 +1125,7 @@ class BookPlayViewModelTest {
         )
 
       backgroundScope
-        .launchMolecule(RecompositionMode.Immediate) {
+        .launchStartedMolecule {
           vm.viewState()
         }
         .test {
