@@ -32,6 +32,7 @@ data class BookPlayViewState(
   // VoiceShelf:
   val downloadedChapterIds: Set<ChapterId> = emptySet(),
   val upNext: UpNextViewState? = null,
+  val times: PlayerTimes = PlayerTimes(),
 ) {
 
   @Immutable

@@ -455,7 +455,7 @@ class ListeningStatsSyncTest {
 
   private fun remoteBook(positionMs: Long): Book {
     val item = item(tracks = listOf(track(1, 0.0, 120.0, "a.mp3")), id = "item")
-    val chapters = item.chapters()
+    val chapters = item.chapters()!!
     val content = item.toBookContent(chapters, existing = null).copy(positionInChapter = positionMs)
     return Book(content, chapters, CustomMetadata(content.id))
   }

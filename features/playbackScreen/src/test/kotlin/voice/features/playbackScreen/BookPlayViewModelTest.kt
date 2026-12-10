@@ -180,6 +180,7 @@ class BookPlayViewModelTest {
       serverLibrary = serverLibrary,
       serverDownloads = mockk { every { chapterStates(any()) } returns flowOf(emptyMap()) },
       lastPlaybackSpeedStore = LastPlaybackSpeedStore(MemoryDataStore(1F)),
+      playerTimesStore = PlayerTimesStore(MemoryDataStore(PlayerTimes())),
       analytics = analytics,
     )
 
@@ -583,6 +584,38 @@ class BookPlayViewModelTest {
           absoluteTolerance = 0.001F,
         )
       }
+  }
+
+  @Test
+  fun `times picked in the player show again when a player opens again`() = scope.runTest {
+    val playerTimes = MemoryDataStore(PlayerTimes())
+    val picked = PlayerTimes(bookTimeListened = true, bookRealTimeLeft = true, seekBarLength = true)
+    viewModel(playerTimes = playerTimes).onTimesChange { picked }
+    runCurrent()
+
+    backgroundScope
+      .launchStartedMolecule {
+        viewModel(playerTimes = playerTimes).viewState()
+      }
+      .test {
+        assertEquals(expected = null, actual = awaitItem())
+        assertEquals(expected = picked, actual = awaitItem()!!.times)
+      }
+  }
+
+  @Test
+  fun `two quick taps on different times keep both choices`() = scope.runTest {
+    val playerTimes = MemoryDataStore(PlayerTimes())
+    val viewModel = viewModel(playerTimes = playerTimes)
+
+    viewModel.onTimesChange { it.copy(bookTimeListened = !it.bookTimeListened) }
+    viewModel.onTimesChange { it.copy(bookRealTimeLeft = !it.bookRealTimeLeft) }
+    runCurrent()
+
+    assertEquals(
+      expected = PlayerTimes(bookTimeListened = true, bookRealTimeLeft = true),
+      actual = playerTimes.data.first(),
+    )
   }
 
   @Test
@@ -1158,6 +1191,7 @@ class BookPlayViewModelTest {
       MutableStateFlow(ServerReachability.Unknown),
     chapterDownloadStates: MutableStateFlow<Map<ChapterId, ChapterDownloadState>> =
       MutableStateFlow(emptyMap()),
+    playerTimes: MemoryDataStore<PlayerTimes> = MemoryDataStore(PlayerTimes()),
   ): BookPlayViewModel {
     return BookPlayViewModel(
       bookRepository =
@@ -1202,6 +1236,7 @@ class BookPlayViewModelTest {
         },
       serverDownloads = mockk { every { chapterStates(any()) } returns chapterDownloadStates },
       lastPlaybackSpeedStore = LastPlaybackSpeedStore(MemoryDataStore(lastPlaybackSpeed)),
+      playerTimesStore = PlayerTimesStore(playerTimes),
       analytics = analytics,
     )
   }
