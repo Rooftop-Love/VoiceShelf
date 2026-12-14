@@ -349,11 +349,11 @@ class ListeningStatsSyncTest {
     sync.recordOfflineListening(account, remoteBook(positionMs = 30_000), listenedMillis = 30_000L)
     val queued = pendingStore.data.first().single()
 
-    server.enqueue(MockResponse(code = 404)) // local-all unsupported
-    server.enqueue(MockResponse(code = 404)) // local unsupported
+    server.enqueue(MockResponse(code = 404))
+    server.enqueue(MockResponse(code = 404))
     server.enqueue(json(PlaybackSessionResponse(id = "legacy-sid")))
-    server.enqueue(MockResponse(code = 200)) // sync
-    server.enqueue(MockResponse(code = 200)) // close
+    server.enqueue(MockResponse(code = 200))
+    server.enqueue(MockResponse(code = 200))
     server.enqueue(json(ListeningSessionsResponse(total = 0, numPages = 1, sessions = emptyList())))
 
     sync.sync(account, emptyList())

@@ -169,7 +169,6 @@ class BookPlayViewModel(
     }
       .collectAsState(initial = emptySet())
       .value
-    // product: VoiceShelf shows offline availability and chapter downloads for server books
     val reachability by serverLibrary.reachability.collectAsState()
     val chapterDownloadStates =
       if (bookId.isRemote) {

@@ -14,7 +14,6 @@ public sealed interface BookDownloadState {
 
   public data class Downloaded(val bytes: Long) : BookDownloadState
 
-  // product: VoiceShelf downloads selected chapters of a server book
   public data class Partial(
     val downloadedChapters: Int,
     val totalChapters: Int,
@@ -24,7 +23,6 @@ public sealed interface BookDownloadState {
   public data object Failed : BookDownloadState
 }
 
-// product: VoiceShelf tracks downloads for each chapter of a server book
 public enum class ChapterDownloadState {
   NotDownloaded,
   Downloading,

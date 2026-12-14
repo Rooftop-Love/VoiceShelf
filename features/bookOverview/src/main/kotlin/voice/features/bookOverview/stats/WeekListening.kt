@@ -38,10 +38,10 @@ class WeekListening(
           null
         } else {
           val week = PeriodKind.Week.period(today, back = 0, weekStart())
+          // perf: the playback saves often, the library shows whole minutes
           merged.filter { it.day() in week }.listened().inWholeMinutes.minutes
         }
       }
-      // perf: the playback saves often, the library shows whole minutes
       .distinctUntilChanged()
 
   // platform: a tick, as a delay until midnight would come late after the phone slept
