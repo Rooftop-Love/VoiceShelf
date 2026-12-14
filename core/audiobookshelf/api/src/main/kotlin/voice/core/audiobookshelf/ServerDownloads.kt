@@ -29,15 +29,13 @@ interface ServerDownloads {
 
   suspend fun onAskedForNotifications()
 
-  // VoiceShelf: per-chapter download state for a remote book, once stored downloads are read.
   fun chapterStates(bookId: BookId): Flow<Map<ChapterId, ChapterDownloadState>>
 
-  // VoiceShelf: downloads newly selected chapters and removes unselected ones for a remote book.
   suspend fun setDownloadedChapters(
     bookId: BookId,
     chapterIds: Set<ChapterId>,
   )
 
-  // VoiceShelf: retries failed files without expanding a partial download to the whole book.
+  // product: retry keeps the selected chapters and does not download the full book.
   suspend fun retry(bookId: BookId)
 }

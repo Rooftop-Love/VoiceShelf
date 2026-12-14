@@ -203,7 +203,6 @@ private fun AudiobookshelfSettings(
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         ServerIsland(viewState, onSignInAgain = onSignInAgain, onSyncNow = onSyncNow)
-        // VoiceShelf:
         ServerAddressesIsland()
         if (!viewState.librariesUnavailable) {
           LibrariesIsland(viewState, onLibraryToggle)
@@ -245,7 +244,6 @@ private fun AudiobookshelfSettings(
   }
 }
 
-// VoiceShelf:
 @Composable
 internal fun Island(
   title: String?,
@@ -541,7 +539,6 @@ private fun DownloadRow(
                   }
               }
             is BookDownloadState.Downloaded -> Formatter.formatShortFileSize(context, state.bytes)
-            // VoiceShelf:
             is BookDownloadState.Partial ->
               stringResource(
                 StringsR.string.voiceshelf_download_partial_summary,

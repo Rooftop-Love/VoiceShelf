@@ -25,7 +25,6 @@ import voice.core.data.repo.ListeningStatsRepo
 @Inject
 class WeekListening(
   private val repo: ListeningStatsRepo,
-  // VoiceShelf:
   private val serverStats: ServerListeningStats,
   private val clock: Clock,
   private val zone: () -> ZoneId,

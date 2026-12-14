@@ -153,7 +153,6 @@ class ChapterDownloadsViewModelTest {
         vm.onDecreaseFromCurrent()
         val afterZero = awaitItem()!!
         assertEquals(0, afterZero.fromCurrentCount)
-        // c1 (before current) stays checked
         assertEquals(setOf(c1.id), afterZero.chapters.filter { it.selected }.map { it.id }.toSet())
       }
     }
@@ -166,7 +165,6 @@ class ChapterDownloadsViewModelTest {
       launchViewState(vm).test {
         val initial = awaitLoaded()
         assertEquals(0, initial.toDownloadCount)
-        // uncheck downloaded c1, check c3 and c4
         vm.onToggleChapter(c1.id)
         vm.onToggleChapter(c3.id)
         vm.onToggleChapter(c4.id)

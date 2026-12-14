@@ -56,7 +56,6 @@ internal constructor(
   private val bookmarkSync: BookmarkSync,
   private val downloads: AudiobookshelfDownloads,
   private val listeningSessionReporter: ListeningSessionReporter,
-  // VoiceShelf:
   private val listeningStatsSync: ListeningStatsSync,
   private val bookRepository: BookRepository,
   private val contentRepo: BookContentRepo,
@@ -155,7 +154,6 @@ internal constructor(
       val books = bookRepository.all()
       progressSync.syncAll(account, user.mediaProgress)
       bookmarkSync.sync(account, user.bookmarks, books)
-      // VoiceShelf:
       syncListeningStats(account, user.mediaProgress)
       lastSyncAt = SystemClock.elapsedRealtime()
     } catch (e: IOException) {
@@ -220,7 +218,6 @@ internal constructor(
     }
   }
 
-  // VoiceShelf:
   private suspend fun syncListeningStats(
     account: Account,
     mediaProgress: List<AbsMediaProgress>,

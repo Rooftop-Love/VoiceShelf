@@ -20,7 +20,6 @@ internal fun bookDownloadState(
   chapters: List<Chapter>,
   files: Map<String, FileDownload>,
   waitingFor: WaitingFor?,
-  // VoiceShelf:
   isPartial: Boolean = false,
 ): BookDownloadState? {
   val tracked = chapters.map { chapter ->
@@ -34,7 +33,6 @@ internal fun bookDownloadState(
   val active = tracked.any { (_, file) -> file != null && file.state.isActive() }
   if (!active && tracked.any { it.second?.state == Download.STATE_FAILED })
     return BookDownloadState.Failed
-  // VoiceShelf:
   if (isPartial && !active) {
     val completed = tracked.filter { it.second?.state == Download.STATE_COMPLETED }
     if (completed.isNotEmpty()) {
@@ -46,7 +44,7 @@ internal fun bookDownloadState(
     }
   }
 
-  // VoiceShelf: partial downloads report progress over selected files only
+  // product: partial downloads report progress over selected files only.
   val relevant = if (isPartial) tracked.filter { it.second != null } else tracked
   val downloadedBytes = relevant.sumOf { it.second?.bytesDownloaded ?: 0L }
   val sizesKnown = relevant.all { it.first.fileSize > 0 }
@@ -65,7 +63,6 @@ internal fun bookDownloadState(
   )
 }
 
-// VoiceShelf:
 internal fun FileDownload?.toChapterDownloadState(): ChapterDownloadState =
   when {
     this == null || state == Download.STATE_REMOVING -> ChapterDownloadState.NotDownloaded

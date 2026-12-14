@@ -29,7 +29,6 @@ import voice.navigation.Navigator
 @Inject
 class ListeningStatsViewModel(
   private val statsRepo: ListeningStatsRepo,
-  // VoiceShelf:
   private val serverStats: ServerListeningStats,
   private val bookRepo: BookRepository,
   private val contentRepo: BookContentRepo,
@@ -42,7 +41,6 @@ class ListeningStatsViewModel(
 
   private var kind by mutableStateOf(PeriodKind.Week)
   private var back by mutableIntStateOf(0)
-  // VoiceShelf:
   private var sourceFilter by mutableStateOf(StatsSourceFilter.All)
 
   init {
@@ -169,17 +167,14 @@ class ListeningStatsViewModel(
     )
   }
 
-  // VoiceShelf:
   internal fun onAppear() {
     serverStats.refresh()
   }
 
-  // VoiceShelf:
   internal fun onRefreshClick() {
     serverStats.refresh(force = true)
   }
 
-  // VoiceShelf:
   internal fun onSourceFilterClick(filter: StatsSourceFilter) {
     if (filter == sourceFilter) return
     sourceFilter = filter
@@ -239,7 +234,6 @@ internal data class ListeningStatsViewState(
   val smallFacts: List<SmallFact>,
   val finished: List<FinishedBookViewState>,
   val supporterBadge: SupporterBadge?,
-  // VoiceShelf:
   val sourceFilter: StatsSourceFilter = StatsSourceFilter.All,
   val showSourceFilter: Boolean = false,
   val canRefreshServer: Boolean = false,

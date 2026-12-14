@@ -317,7 +317,7 @@ class ListeningStatsSyncTest {
         override fun dispatch(request: RecordedRequest): MockResponse {
           return when (request.url.encodedPath) {
             "/api/session/local-all" -> {
-              // Simulate a concurrent offline tick updating the same session mid-request.
+              // guard: a concurrent offline tick updates the same session during the request.
               kotlinx.coroutines.runBlocking {
                 now += 10.minutes
                 sync.recordOfflineListening(account, book, listenedMillis = 15_000L)

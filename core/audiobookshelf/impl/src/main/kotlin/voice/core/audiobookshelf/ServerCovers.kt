@@ -22,7 +22,6 @@ import voice.core.data.AUDIOBOOKSHELF_SCHEME
 public class ServerCovers
 internal constructor(
   private val accountStore: AccountStore,
-  // VoiceShelf:
   private val addresses: ServerAddresses,
 ) : Fetcher.Factory<Uri> {
 
@@ -36,7 +35,6 @@ internal constructor(
     // perf: the server address isn't part of the key, so the cache stays when it changes
     val cacheOptions = options.copy(diskCacheKey = options.diskCacheKey ?: data.toString())
     return Fetcher {
-      // VoiceShelf:
       val account = accountStore.data.first() ?: throw IOException("Signed out")
       val serverUrl = addresses.activeUrl(account)
       val url = "${serverUrl}api/items/$itemId/cover?width=800&format=jpeg".toUri()

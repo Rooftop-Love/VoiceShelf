@@ -117,7 +117,6 @@ fun BookPlayScreen(bookId: BookId) {
           playing = viewState.playing,
           onChapterClick = viewModel::onChapterClick,
           onDismiss = viewModel::dismissDialog,
-          // VoiceShelf:
           downloadedChapterIds = viewState.downloadedChapterIds,
           onChapterLongClick =
             viewModel::onChapterLongClick.takeIf { dialogState.canChooseChapterDownloads },

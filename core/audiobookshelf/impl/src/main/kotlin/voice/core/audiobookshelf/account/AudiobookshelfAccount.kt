@@ -35,7 +35,6 @@ internal constructor(
   private val previews: LibrariesPreviews,
   private val sync: AudiobookshelfSync,
   private val progressSync: ProgressSync,
-  // VoiceShelf:
   private val listeningStatsSync: ListeningStatsSync,
   private val downloads: AudiobookshelfDownloads,
   private val contentRepo: BookContentRepo,
@@ -76,7 +75,6 @@ internal constructor(
     val remoteBooks = contentRepo.all().filter { it.id.isRemote }
     remoteBooks.forEach { contentRepo.put(it.copy(isActive = false)) }
     progressSync.forget(remoteBooks.map { it.id }.toSet())
-    // VoiceShelf:
     listeningStatsSync.clear()
     sync.onSignedOut()
     // order: last, as a server that can't be reached takes a while to answer

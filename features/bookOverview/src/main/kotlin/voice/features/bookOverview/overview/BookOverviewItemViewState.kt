@@ -43,7 +43,6 @@ internal fun BookDownloadState?.badge(): DownloadBadge? =
     is BookDownloadState.Downloading -> DownloadBadge.Running(progress, waitingFor)
     BookDownloadState.Failed -> DownloadBadge.Failed
     is BookDownloadState.Downloaded,
-    // VoiceShelf:
     is BookDownloadState.Partial,
     BookDownloadState.NotDownloaded,
     null -> null

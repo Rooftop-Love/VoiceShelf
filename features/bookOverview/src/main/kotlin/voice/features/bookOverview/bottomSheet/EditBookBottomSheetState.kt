@@ -31,7 +31,6 @@ internal sealed interface BookSource {
 
     data object Done : Download
 
-    // VoiceShelf:
     data class Partial(
       val downloaded: Int,
       val total: Int,
@@ -51,7 +50,6 @@ enum class BottomSheetItem(
   Show(StringsR.string.book_show, UiR.drawable.ic_visibility),
   Select(StringsR.string.book_select, UiR.drawable.ic_check_circle),
   Download(StringsR.string.book_download_action, UiR.drawable.ic_download),
-  // VoiceShelf:
   ChooseChapters(StringsR.string.voiceshelf_book_choose_chapters, UiR.drawable.ic_view_list),
   StopDownload(StringsR.string.book_download_stop, UiR.drawable.ic_close),
   RetryDownload(StringsR.string.book_download_retry, UiR.drawable.ic_replay),

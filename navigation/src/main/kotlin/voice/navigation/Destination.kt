@@ -187,7 +187,6 @@ sealed interface Destination {
       get() = "AudiobookshelfSettings"
   }
 
-  // VoiceShelf:
   @Serializable
   data class ChapterDownloads(
     val bookId: BookId,

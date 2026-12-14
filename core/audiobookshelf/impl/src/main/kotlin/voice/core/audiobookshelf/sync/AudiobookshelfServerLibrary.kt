@@ -37,7 +37,7 @@ internal constructor(
   override val unavailableBooks: Flow<Set<BookId>> =
     combine(
         audiobookshelfSync.reachability,
-        // VoiceShelf: any book with at least one completed file is playable offline
+        // product: any book with one completed file is playable offline.
         downloads.booksWithCompletedFiles,
         bookRepository.flow(),
       ) { reachability, completedBooks, books ->

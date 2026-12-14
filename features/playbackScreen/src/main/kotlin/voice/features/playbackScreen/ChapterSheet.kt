@@ -56,7 +56,6 @@ internal fun ChapterSheet(
   playing: Boolean,
   onChapterClick: (number: Int) -> Unit,
   onDismiss: () -> Unit,
-  // VoiceShelf:
   downloadedChapterIds: Set<ChapterId> = emptySet(),
   onChapterLongClick: ((ChapterId) -> Unit)? = null,
 ) {
@@ -99,7 +98,6 @@ internal fun ChapterSheet(
           active = index == selectedIndex,
           played = selectedIndex >= 0 && index < selectedIndex,
           playing = playing,
-          // VoiceShelf:
           downloaded = chapter.chapterId != null && chapter.chapterId in downloadedChapterIds,
           shape = segmentedShape(index = index, count = items.size),
           onClick = { onChapterClick(chapter.number) },

@@ -65,7 +65,6 @@ internal class ListeningSessionReporter(
   private val progressSync: ProgressSync,
   private val appInfoProvider: AppInfoProvider,
   private val playerController: PlayerController,
-  // VoiceShelf:
   private val listeningStatsSync: ListeningStatsSync,
   private val clock: Clock,
   private val zone: () -> ZoneId,
@@ -74,7 +73,6 @@ internal class ListeningSessionReporter(
   private data class Session(
     val id: String,
     val bookId: BookId,
-    // VoiceShelf:
     val startedAtMillis: Long,
     val utcOffsetSeconds: Int,
     var totalListenedMs: Long = 0L,
@@ -154,7 +152,7 @@ internal class ListeningSessionReporter(
           }
       val response = api.syncSession(activeSession.id, request)
       if (response.isSuccessful) {
-        // VoiceShelf: reflect live listening immediately in the ABS cache
+        // product: live listening updates the stats cache immediately.
         activeSession.totalListenedMs += listenedMs
         listeningStatsSync.recordLiveSession(
           account = account,
@@ -176,7 +174,7 @@ internal class ListeningSessionReporter(
     } catch (e: SerializationException) {
       Logger.w(e, "Could not start a listening session")
     }
-    // VoiceShelf: queue offline/failed listening for later /api/session/local replay
+    // format: Audiobookshelf accepts offline listening later through /api/session/local.
     listeningStatsSync.recordOfflineListening(account, book, listenedMs)
     @Suppress("RETURN_VALUE_NOT_USED") progressSync.push(account, bookId)
   }

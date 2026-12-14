@@ -122,7 +122,7 @@ fun ListeningStatsScreen() {
   val viewModel = retain {
     rootGraphAs<ListeningStatsViewModel.Provider>().listeningStatsViewModel
   }
-  // VoiceShelf: trigger throttled ABS stats refresh when opening stats
+  // product: opening the stats screen refreshes the server listening history.
   LaunchedEffect(viewModel) { viewModel.onAppear() }
   val viewState = viewModel.viewState() ?: return
   ListeningStatsScreen(
@@ -163,7 +163,6 @@ internal fun ListeningStatsScreen(
           }
         },
         actions = {
-          // VoiceShelf:
           if (viewState.canRefreshServer) {
             if (viewState.serverSyncing) {
               LoadingIndicator(Modifier.padding(end = 12.dp).size(24.dp))
@@ -190,7 +189,6 @@ internal fun ListeningStatsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         KindChips(viewState.period.kind, onKindClick)
-        // VoiceShelf:
         if (viewState.showSourceFilter) {
           SourceFilterChips(viewState.sourceFilter, onSourceFilterClick)
         }
@@ -251,7 +249,6 @@ private fun KindChips(
   }
 }
 
-// VoiceShelf:
 @Composable
 private fun SourceFilterChips(
   selected: StatsSourceFilter,

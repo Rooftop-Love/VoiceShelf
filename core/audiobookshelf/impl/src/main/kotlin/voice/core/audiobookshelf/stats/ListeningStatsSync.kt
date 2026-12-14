@@ -206,7 +206,7 @@ internal class ListeningStatsSync(
     val requests = valid.map { it.toRequest(deviceInfo) }
 
     val response = api.syncLocalSessionsAll(LocalSessionsBatchRequest(requests, deviceInfo))
-    // Maps pending session id -> server session id (differs only for legacy /play fallback).
+    // format: the legacy /play fallback can assign a different server session id.
     val syncedServerIds: Map<String, String> =
       when {
         response.isSuccessful -> {

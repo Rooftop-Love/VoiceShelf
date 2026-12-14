@@ -50,7 +50,6 @@ internal constructor(
   private val bookRepository: BookRepository,
   private val preferencesStore: PreferencesStore,
   private val notifications: DownloadNotifications,
-  // VoiceShelf:
   private val partialDownloadsStore: PartialDownloadsStore,
 ) : ServerDownloads {
 
@@ -119,7 +118,6 @@ internal constructor(
         files,
         notMetRequirements,
         bookRepository.flow(),
-        // VoiceShelf:
         partialDownloadsStore.data,
       ) { initialized, files, notMetRequirements, books, partialBooks ->
         if (!initialized) return@combine null
@@ -137,7 +135,6 @@ internal constructor(
                 chapters = book.chapters,
                 files = files,
                 waitingFor = waitingFor,
-                // VoiceShelf:
                 isPartial = book.id.value in partialBooks,
               ) ?: return@mapNotNull null
             book.id to BookDownload(book, state)
@@ -218,7 +215,6 @@ internal constructor(
     preferencesStore.updateData { it.copy(askedForNotifications = true) }
   }
 
-  // VoiceShelf:
   override fun chapterStates(bookId: BookId): Flow<Map<ChapterId, ChapterDownloadState>> =
     combine(initialized, files, bookRepository.flow(bookId)) { initialized, files, book ->
         if (!initialized) return@combine null
@@ -231,12 +227,11 @@ internal constructor(
       .distinctUntilChanged()
 
   override suspend fun download(bookId: BookId) {
-    // VoiceShelf: downloading the full book exits partial mode
+    // product: downloading the full book exits partial mode.
     @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { it - bookId.value }
     if (addMissingFiles(bookId)) startService()
   }
 
-  // VoiceShelf:
   override suspend fun setDownloadedChapters(
     bookId: BookId,
     chapterIds: Set<ChapterId>,
@@ -282,7 +277,6 @@ internal constructor(
     if (added) startService()
   }
 
-  // VoiceShelf:
   override suspend fun retry(bookId: BookId) {
     if (!bookId.isRemote) return
     val isPartial = bookId.value in partialDownloadsStore.data.first()
@@ -320,7 +314,6 @@ internal constructor(
   }
 
   private suspend fun remove(bookIds: Set<BookId>) {
-    // VoiceShelf:
     val removedIds = bookIds.mapTo(mutableSetOf()) { it.value }
     @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { it - removedIds }
     withContext(Dispatchers.Main) {
@@ -333,7 +326,6 @@ internal constructor(
   }
 
   override suspend fun removeAll() {
-    // VoiceShelf:
     @Suppress("RETURN_VALUE_NOT_USED") partialDownloadsStore.updateData { emptySet() }
     withContext(Dispatchers.Main) {
       downloadManager.removeAllDownloads()
@@ -348,7 +340,6 @@ internal constructor(
     // guard: by its book, as the server can replace all files of a book at once
     val downloadedBooks =
       present.values.filter { it.state != Download.STATE_REMOVING }.mapNotNull { it.bookId }.toSet()
-    // VoiceShelf:
     val partialBooks = partialDownloadsStore.data.first()
     val survivingBookIds =
       books
@@ -386,7 +377,6 @@ internal constructor(
         val bookIds = intent.bookIds()
         when (intent.action) {
           DownloadActionReceiver.ACTION_STOP -> remove(bookIds)
-          // VoiceShelf:
           DownloadActionReceiver.ACTION_RETRY -> bookIds.forEach { retry(it) }
         }
       } finally {
@@ -459,7 +449,6 @@ internal constructor(
           val wasDownloading = before[bookId]?.state is BookDownloadState.Downloading
           when (download.state) {
             is BookDownloadState.Downloaded,
-            // VoiceShelf:
             is BookDownloadState.Partial ->
               if (wasDownloading && !appVisible) notifications.downloaded(download.book)
             BookDownloadState.Failed ->

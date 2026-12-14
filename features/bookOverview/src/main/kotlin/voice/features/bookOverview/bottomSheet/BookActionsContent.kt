@@ -88,7 +88,6 @@ import voice.features.bookOverview.views.CoverShape
 private val EditItems =
   listOf(
     BottomSheetItem.Download,
-    // VoiceShelf:
     BottomSheetItem.ChooseChapters,
     BottomSheetItem.StopDownload,
     BottomSheetItem.RetryDownload,
@@ -266,7 +265,6 @@ private fun SourceLine(source: BookSource) {
             BookSource.Download.None -> source.name
             BookSource.Download.Done ->
               stringResource(StringsR.string.book_source_server_downloaded, source.name)
-            // VoiceShelf:
             is BookSource.Download.Partial ->
               stringResource(
                 StringsR.string.voiceshelf_book_source_server_partial,
@@ -502,7 +500,6 @@ internal fun BottomSheetItem.style(): ActionStyle {
     BottomSheetItem.StopDownload,
     BottomSheetItem.RetryDownload ->
       ActionStyle(MaterialShapes.Sunny, colors.primaryContainer, colors.onPrimaryContainer)
-    // VoiceShelf:
     BottomSheetItem.ChooseChapters ->
       ActionStyle(
         MaterialShapes.Clover4Leaf,
@@ -607,7 +604,6 @@ private fun BottomSheetItem.supportingText(
   return when (this) {
     BottomSheetItem.Download ->
       bookSize.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
-    // VoiceShelf:
     BottomSheetItem.ChooseChapters ->
       (download as? BookDownloadState.Partial)?.let {
         stringResource(
@@ -636,7 +632,6 @@ private fun BottomSheetItem.supportingText(
     }
     BottomSheetItem.RetryDownload -> stringResource(StringsR.string.book_download_failed)
     BottomSheetItem.RemoveDownload ->
-      // VoiceShelf:
       when (download) {
         is BookDownloadState.Downloaded -> download.bytes
         is BookDownloadState.Partial -> download.bytes

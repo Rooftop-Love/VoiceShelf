@@ -93,7 +93,6 @@ internal interface AudiobookshelfApi {
     @Body request: JsonObject = JsonObject(emptyMap()),
   ): Response<Unit>
 
-  // VoiceShelf: listening sessions pull & local/offline session sync
   @GET("api/me/listening-sessions")
   suspend fun listeningSessions(
     @Query("itemsPerPage") itemsPerPage: Int,

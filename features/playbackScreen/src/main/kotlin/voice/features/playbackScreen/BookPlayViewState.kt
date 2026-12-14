@@ -28,7 +28,6 @@ data class BookPlayViewState(
   val skipAmount: Duration,
   val jumpBack: JumpBackViewState?,
   val unavailable: Boolean = false,
-  // VoiceShelf:
   val downloadedChapterIds: Set<ChapterId> = emptySet(),
   val upNext: UpNextViewState? = null,
   val times: PlayerTimes = PlayerTimes(),
@@ -87,7 +86,6 @@ internal sealed interface BookPlayDialogViewState {
 
   data class SelectChapterDialog(
     val items: List<ItemViewState>,
-    // VoiceShelf:
     val canChooseChapterDownloads: Boolean = false,
   ) : BookPlayDialogViewState {
 
@@ -95,7 +93,6 @@ internal sealed interface BookPlayDialogViewState {
       val number: Int,
       val name: String?,
       val time: String,
-      // VoiceShelf:
       val chapterId: ChapterId? = null,
     )
   }

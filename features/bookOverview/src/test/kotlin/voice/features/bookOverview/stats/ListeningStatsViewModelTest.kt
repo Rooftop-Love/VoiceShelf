@@ -1424,7 +1424,7 @@ class ListeningStatsViewModelTest {
         listOf(
           session(monday.minusWeeks(1).atHour(10), 1.hours, bookId = localBook.id),
           session(monday.atHour(10), 1.hours, bookId = localBook.id),
-          // Duplicate remote session in Room must be ignored when merging.
+          // guard: the same remote session can appear in Room and in the server snapshot.
           session(monday.atHour(10), 10.hours, bookId = remoteBook.id),
         )
       serverSnapshot.value =

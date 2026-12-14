@@ -101,7 +101,6 @@ class BottomSheetViewModel(
         BottomSheetItem.Select.takeIf { canSelect },
         BottomSheetItem.SplitOrJoin.takeIf { location.location != null },
       )
-    // VoiceShelf:
     val canChooseChapters = book.chapters.size > 1
     return EditBookBottomSheetState(
       book = book.toItemViewState(),
@@ -128,7 +127,6 @@ class BottomSheetViewModel(
       download =
         when (download) {
           is BookDownloadState.Downloaded -> BookSource.Download.Done
-          // VoiceShelf:
           is BookDownloadState.Partial ->
             BookSource.Download.Partial(download.downloadedChapters, download.totalChapters)
           else -> BookSource.Download.None
@@ -161,7 +159,6 @@ class BottomSheetViewModel(
       .launch {
         when (item) {
           BottomSheetItem.Download -> serverDownloads.download(bookId)
-          // VoiceShelf:
           BottomSheetItem.RetryDownload -> serverDownloads.retry(bookId)
           BottomSheetItem.ChooseChapters -> navigator.goTo(Destination.ChapterDownloads(bookId))
           BottomSheetItem.StopDownload,
@@ -196,29 +193,24 @@ private class Located(val location: FoundBookLocation?)
 internal fun FoundBookLocation.toDestination(): Destination =
   Destination.FindBooks(uri = folder, origin = Origin.Default, added = true, focus = row)
 
-// VoiceShelf:
 private fun BookDownloadState.items(canChooseChapters: Boolean): List<BottomSheetItem> =
   when (this) {
     BookDownloadState.NotDownloaded ->
       listOfNotNull(
         BottomSheetItem.Download,
-        // VoiceShelf:
         BottomSheetItem.ChooseChapters.takeIf { canChooseChapters },
       )
     is BookDownloadState.Downloading ->
       listOfNotNull(
         BottomSheetItem.StopDownload,
-        // VoiceShelf:
         BottomSheetItem.ChooseChapters.takeIf { canChooseChapters },
       )
     BookDownloadState.Failed ->
       listOfNotNull(
         BottomSheetItem.RetryDownload,
-        // VoiceShelf:
         BottomSheetItem.ChooseChapters.takeIf { canChooseChapters },
         BottomSheetItem.RemoveDownload,
       )
-    // VoiceShelf:
     is BookDownloadState.Partial ->
       listOfNotNull(
         BottomSheetItem.ChooseChapters.takeIf { canChooseChapters },
@@ -227,7 +219,6 @@ private fun BookDownloadState.items(canChooseChapters: Boolean): List<BottomShee
       )
     is BookDownloadState.Downloaded ->
       listOfNotNull(
-        // VoiceShelf:
         BottomSheetItem.ChooseChapters.takeIf { canChooseChapters },
         BottomSheetItem.RemoveDownload,
       )

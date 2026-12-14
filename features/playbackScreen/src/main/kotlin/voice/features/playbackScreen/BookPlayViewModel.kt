@@ -90,7 +90,6 @@ class BookPlayViewModel(
   private val historyRecorder: ListeningHistoryRecorder,
   private val clock: Clock,
   private val serverLibrary: ServerLibrary,
-  // VoiceShelf:
   private val serverDownloads: ServerDownloads,
   private val lastPlaybackSpeedStore: LastPlaybackSpeedStore,
   private val playerTimesStore: PlayerTimesStore,
@@ -219,8 +218,8 @@ class BookPlayViewModel(
       jumpBack = lastJump?.let { jumpBackViewState(book, it, chapterNumber) },
       unavailable =
         book.id in unavailableBooks ||
-          // VoiceShelf: offline partial book is unavailable only when the current chapter isn't
-          // downloaded
+          // product: an offline partial book is unavailable only when the current chapter is not
+          // downloaded.
           (book.id.isRemote &&
             reachability == ServerReachability.Unreachable &&
             chapterDownloadStates != null &&
@@ -426,18 +425,15 @@ class BookPlayViewModel(
                   number = number,
                   name = chapterMark.displayName(number, chapterCount),
                   time = formatTime(previousChapters.sumOf { it.duration } + chapterMark.startMs),
-                  // VoiceShelf:
                   chapterId = chapter.id,
                 )
               }
             },
-          // VoiceShelf:
           canChooseChapterDownloads = book.id.isRemote && book.chapters.size > 1,
         )
     }
   }
 
-  // VoiceShelf:
   internal fun onChapterLongClick(chapterId: ChapterId) {
     dialogState.value = null
     navigator.goTo(Destination.ChapterDownloads(bookId = bookId, preselectChapterId = chapterId))
