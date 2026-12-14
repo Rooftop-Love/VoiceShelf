@@ -8,26 +8,23 @@ public sealed interface BookDownloadState {
   public data class Downloading(
     val progress: Float,
     val downloadedBytes: Long,
-    /** The size of the whole book, or 0 when the server didn't tell. */
     val totalBytes: Long,
-    /** Why the download doesn't go on right now, or null while it does. */
     val waitingFor: WaitingFor?,
   ) : BookDownloadState
 
   public data class Downloaded(val bytes: Long) : BookDownloadState
 
-  // VoiceShelf:
+  // product: VoiceShelf downloads selected chapters of a server book
   public data class Partial(
     val downloadedChapters: Int,
     val totalChapters: Int,
     val bytes: Long,
   ) : BookDownloadState
 
-  /** The download gave up after an error and waits to be tried again. */
   public data object Failed : BookDownloadState
 }
 
-// VoiceShelf:
+// product: VoiceShelf tracks downloads for each chapter of a server book
 public enum class ChapterDownloadState {
   NotDownloaded,
   Downloading,
@@ -36,12 +33,10 @@ public enum class ChapterDownloadState {
 }
 
 public enum class WaitingFor {
-  /** Downloading over mobile data is off. */
   Wifi,
   Connection,
 }
 
-/** A server book with a download, and how far it got. */
 public data class BookDownload(
   val book: Book,
   val state: BookDownloadState,
